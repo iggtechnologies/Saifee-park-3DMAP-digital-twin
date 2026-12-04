@@ -1,105 +1,78 @@
-# React + TypeScript + Vite
+# Saifee Park 3D Digital Twin
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+An interactive 3D map of the Saifee Park neighbourhood (React, Three.js, Vite). It has two parts:
 
-Currently, two official plugins are available:
+1. **Exterior map** (done): ground, roads and about 500 buildings built from OpenStreetMap, named landmarks, search and directions, an aerial camera and a first-person Street Walk.
+2. **Interiors** (workflow done, real content pending): upload an iPhone LiDAR scan and a walkthrough video for a building floor, then view them in an interior viewer. The only step that still needs a person on site is **capturing the interiors**. See `docs/CAPTURE_GUIDE.md`.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+> Interior features have been tested with synthetic **SAMPLE** files only, never with a real iPhone scan. See `docs/TEST_REPORT.md`.
 
-## React Compiler
+## Requirements
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Node.js 22 or later. No extra npm packages are needed for the interior server.
+- Optional: [Blender](https://www.blender.org) on the server computer, only to convert **USDZ** scans to GLB. GLB and RoomPlan JSON work without it.
+- Optional, for the browser tests: Google Chrome, Python 3 and `selenium`.
 
-## Expanding the ESLint configuration
+## Install and run
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+npm run serve     # builds the app, then starts the server (use this the first time)
+npm start         # starts the server on an existing build
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Open <http://127.0.0.1:4173>. One Node process serves the 3D app and the upload API, so uploads are saved on disk and survive restarts.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+For development, `npm run dev:full` runs the API (port 4173) and Vite (port 5173) together; open the Vite address. Plain `npm run dev` runs only the map. The Interiors panel then reports that the interior server is offline.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Options (environment variables)
 
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `4173` | Port to listen on |
+| `HOST` | `127.0.0.1` | Interface. Use `0.0.0.0` to allow other computers on your network. There is **no login**, so only do this on a trusted network. |
+| `DATA_DIR` | `./data/interiors` | Where uploaded files and the index are stored. Back this folder up. |
+| `BLENDER_PATH` | auto-detect | Full path to the Blender executable for USDZ conversion |
+
+PowerShell example: `$env:PORT=8080; npm start`.
+
+## Using the exterior map
+
+- **Aerial 3D:** drag to rotate, scroll or the +/- buttons to zoom, right-drag to pan, compass to reset north.
+- **Street Walk:** click the canvas to capture the mouse, WASD to move, Space to jump, Esc to release.
+- Search for a place, click a building or a minimap pin for its card, and use **Directions** or **Walk Here**.
+- Some places cannot be routed. Emerald and CGI sit on road fragments that are not connected to the rest of the network in the OSM data, and Fatemi Mohalla is an area label. The search panel groups these separately rather than drawing a wrong route.
+
+## Using interiors
+
+1. Click the cube button at the top right (**Interiors**).
+2. **Add interior scan / video**, choose a building, floor and files, then **Import**.
+3. Buildings with an interior show an **Interior View** button on their card.
+4. In the viewer: drag to orbit, scroll to zoom, switch floors, click a room to fly to it and jump the video to its timestamp, and press Esc or **Exterior** to leave.
+
+To try the workflow without real scans, select a building and use **Try a sample interior**. Sample content is labelled SAMPLE everywhere.
+
+### Supported files
+
+| Type | Formats | Notes |
+|---|---|---|
+| 3D model | `.glb` | Checked for structure, bounds and size. Warns above 80 MB or if units look wrong. Limit 300 MB. |
+| 3D model | `.usdz` | Needs Blender on the server. |
+| 3D model | RoomPlan `.json` | Walls, doors, windows and objects become simple boxes. Based on Apple's documented format, not verified against a real device export. |
+| Video | `.mp4`, `.mov` | H.264 plays everywhere. HEVC (iPhone default) may not play in some browsers, and the app warns you. Limit 2 GB. |
+
+Files are validated by their **content**, not their extension. A file that fails is rejected with a reason. An import is all-or-nothing, and the same file for the same building and floor is refused as a duplicate.
+
+## Tests
+
+```bash
+npm test                 # 3 server suites + routing: no browser needed
+npm test -- --e2e        # also runs the headless-Chrome upload-to-viewer test (needs `npm run build`)
+python tests/e2e_exterior.py   # exterior interaction test
 ```
 
----
+## More
 
-## Realistic digital-twin upgrade (what was actually built)
-
-The running app (`npm run dev`) now draws the real OpenStreetMap neighbourhood procedurally; nothing here is a survey.
-
-**Evidence levels**
-- Verified from OpenStreetMap (`public/data/saifee_park_osm.geojson`): building footprints and positions, road centrelines, landuse areas, named places, the geographic anchor (Saifee Masjid at 19.11413, 72.875916).
-- Inferred from `references/ColonyMAP.pdf`: zone names and adjacency; the 10 PDF-only markers (Kohinoor Bakery, Decent Tailor, ...) in `src/data/ezziMarkers.ts`. These come from a similarity fit to 8 buildings present in both sources (RMS 16 m inside the control area). The Ezzi markers lie 150-280 m outside that area, so their real error is larger and unmeasured. They are labelled APPROXIMATE in the app.
-- Approximation (not verified): building heights (only 9 buildings have an OSM level count; others use a footprint-area estimate), facade design, colours, balconies, shopfronts, rooftop tanks, trees, parked cars, street lights, compound walls and gates.
-- Saifee Masjid: hand-built model; the photographs it was based on are not in this workspace, so it is NOT verified in this version.
-
-**Code map**
-- Ground: `src/components/world/UrbanGround.tsx` with `src/utils/{groundCtx,roadBuilder,compoundBuilder,treeScatter,streetProps,groundTextures}.ts`.
-- Buildings: `src/components/world/ArchetypeBuildings.tsx`, `src/utils/{buildingPlan,buildingArchetype,buildingBuilder,facadePainters,facadeDraw}.ts` (six archetypes, merged into ~10 meshes, ~250k triangles).
-- Labels: `DomLabel.tsx` (plain DOM labels; replaces drei `<Html>`, which caused React unmount errors).
-- Collision: `src/utils/collision.ts` now pushes the player out of the real OSM polygons.
-
-**Tests** (`claude-tools/`)
-- `node claude-tools/test_core.mjs`: routing, collision, Ezzi markers, building plan and triangle budget.
-- `python claude-tools/interact.py`: headless Chrome; hover, click, search, Street Walk overlay, console errors.
-- `python claude-tools/shot.py <name> "cam=px,py,pz,tx,ty,tz"`: screenshot from a given camera. `?ground=0` hides the procedural ground.
-
-**Not done**
-- Blender GLB export of these modules (the original v1/v2 blockout files are untouched and unused at runtime).
-- Photo-based Saifee Masjid, Al Jamea and gate refinement (no verified photographs available).
-- Performance measured only under software rendering.
-"# 3DMap" 
-"# 3DMap" 
+- `docs/CAPTURE_GUIDE.md`: how to capture and upload on site
+- `docs/ARCHITECTURE.md`: how it is built
+- `docs/TEST_REPORT.md`: what was verified and what was not

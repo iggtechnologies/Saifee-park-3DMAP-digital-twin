@@ -27,6 +27,11 @@ import {
 } from './components/ui/LandmarkInfoCard';
 import { MapControls } from './components/ui/MapControls';
 import { Minimap } from './components/ui/Minimap';
+import { useInteriors } from './interior/useInteriors';
+import { InteriorLibrary } from './interior/InteriorLibrary';
+import { UploadDialog } from './interior/UploadDialog';
+import { InteriorViewer } from './interior/InteriorViewer';
+import type { Interior } from './interior/types';
 
 /**
  * Optional deep-link / test hook: `?cam=px,py,pz,tx,ty,tz` sets the initial aerial camera,
@@ -94,6 +99,12 @@ export function App() {
   ]);
   const [headingDeg, setHeadingDeg] = useState<number>(0);
   const [nearbyLandmark, setNearbyLandmark] = useState<Landmark | null>(null);
+
+  // Interiors: library panel, upload dialog and the full-screen interior viewer
+  const interiorLib = useInteriors();
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [viewing, setViewing] = useState<{ buildingId: string; initialId?: string } | null>(null);
 
   const [minimapVisible, setMinimapVisible] = useState(true);
   const [minimapExpanded, setMinimapExpanded] = useState(false);
@@ -313,6 +324,31 @@ export function App() {
     [activeLandmarks, osmWorld],
   );
 
+  const selectedBuilding = useMemo(() => {
+    if (!selectedId) return null;
+    const b = osmWorld?.buildings.find((x) => x.id === selectedId);
+    return b ? { id: b.id, name: b.name } : null;
+  }, [selectedId, osmWorld]);
+
+  const openInterior = useCallback((buildingId: string, initialId?: string) => {
+    if (document.pointerLockElement) document.exitPointerLock();
+    setViewing({ buildingId, initialId });
+  }, []);
+
+  const viewingInteriors = viewing ? interiorLib.byBuilding.get(viewing.buildingId) ?? [] : [];
+  const viewingName = viewing
+    ? viewingInteriors[0]?.buildingName ?? osmWorld?.buildings.find((b) => b.id === viewing.buildingId)?.name ?? 'Building'
+    : '';
+
+  const handleImported = useCallback(
+    async (rec: Interior) => {
+      await interiorLib.refresh();
+      setUploadOpen(false);
+      setViewing({ buildingId: rec.buildingId, initialId: rec.id });
+    },
+    [interiorLib],
+  );
+
   const handleSetCameraMode = useCallback((mode: CameraMode) => {
     if (mode === 'aerial' && document.pointerLockElement) {
       document.exitPointerLock();
@@ -445,7 +481,39 @@ export function App() {
         onZoomOut={() => setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })}
         onToggleLayer={handleToggleLayer}
         onToggleFullscreen={handleToggleFullscreen}
+        onToggleInteriors={() => setLibraryOpen((v) => !v)}
+        interiorsOpen={libraryOpen}
       />
+
+      {libraryOpen && (
+        <InteriorLibrary
+          lib={interiorLib}
+          selected={selectedBuilding}
+          onClose={() => setLibraryOpen(false)}
+          onAdd={() => setUploadOpen(true)}
+          onOpen={(i) => openInterior(i.buildingId, i.id)}
+        />
+      )}
+
+      {uploadOpen && osmWorld && (
+        <UploadDialog
+          buildings={osmWorld.buildings}
+          byBuilding={interiorLib.byBuilding}
+          initialBuilding={selectedBuilding}
+          usdzAvailable={Boolean(interiorLib.health?.usdz.available)}
+          onClose={() => setUploadOpen(false)}
+          onImported={handleImported}
+        />
+      )}
+
+      {viewing && viewingInteriors.length > 0 && (
+        <InteriorViewer
+          buildingName={viewingName}
+          interiors={viewingInteriors}
+          initialId={viewing.initialId}
+          onClose={() => setViewing(null)}
+        />
+      )}
 
       <LandmarkInfoCard
         place={selectedPlace}
@@ -453,6 +521,12 @@ export function App() {
         onWalkHere={handleWalkHere}
         onNavigateHere={handleNavigateHere}
         onMasjidPreset={handleMasjidPreset}
+        interiorFloors={
+          interiorLib.serverOnline && selectedId && osmWorld?.buildings.some((b) => b.id === selectedId)
+            ? interiorLib.byBuilding.get(selectedId)?.length ?? 0
+            : undefined
+        }
+        onOpenInterior={(id) => openInterior(id)}
       />
 
       <Minimap

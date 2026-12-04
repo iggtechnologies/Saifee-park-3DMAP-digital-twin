@@ -1,4 +1,4 @@
-import { Footprints, Navigation, X, Info } from 'lucide-react';
+import { Footprints, Navigation, X, Info, DoorOpen } from 'lucide-react';
 import type { AccuracyLevel } from '../../types/map';
 
 export interface SelectedPlaceInfo {
@@ -19,6 +19,9 @@ interface LandmarkInfoCardProps {
   onWalkHere: (id: string) => void;
   onNavigateHere: (id: string) => void;
   onMasjidPreset?: (preset: MasjidViewPreset) => void;
+  /** Number of uploaded interior floors for this place (0 = none yet); undefined = interior feature unavailable. */
+  interiorFloors?: number;
+  onOpenInterior?: (id: string) => void;
 }
 
 const ACCURACY_BADGE: Record<AccuracyLevel, { label: string; cls: string }> = {
@@ -50,6 +53,8 @@ export function LandmarkInfoCard({
   onWalkHere,
   onNavigateHere,
   onMasjidPreset,
+  interiorFloors,
+  onOpenInterior,
 }: LandmarkInfoCardProps) {
   if (!place) return null;
 
@@ -113,6 +118,23 @@ export function LandmarkInfoCard({
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {interiorFloors !== undefined && onOpenInterior && (
+        <div className="mt-3" data-testid="interior-section">
+          {interiorFloors > 0 ? (
+            <button
+              onClick={() => onOpenInterior(place.id)}
+              data-testid="open-interior"
+              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors"
+            >
+              <DoorOpen className="w-3.5 h-3.5" />
+              Interior View ({interiorFloors} floor{interiorFloors > 1 ? 's' : ''})
+            </button>
+          ) : (
+            <p className="text-[11px] text-slate-500" data-testid="no-interior">No interior has been uploaded for this building yet.</p>
+          )}
         </div>
       )}
 

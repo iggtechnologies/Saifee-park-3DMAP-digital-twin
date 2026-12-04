@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "start": "node server/index.mjs",
     "serve": "npm run build && node server/index.mjs",
-    "test": "node tests/run-all.mjs"
+    "test": "node tests/run-all.mjs",
+    "dev:api": "node server/index.mjs",
+    "dev:full": "node tools/dev-full.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
