@@ -1,0 +1,18 @@
+PASS  [exterior] dragging the map changes the view
+PASS  [exterior] zoom in changes the view
+PASS  [exterior] zoom out changes the view
+PASS  [exterior] reset orientation keeps the map rendering
+PASS  [exterior] minimap shows clickable landmark pins  - 114 pins
+PASS  [exterior] clicking a minimap pin opens that place's card
+PASS  [exterior] switching to Street Walk keeps the scene and shows the controls overlay
+PASS  [exterior] switching back to Aerial works
+PASS  [exterior] Zoom controls return in Aerial mode
+PASS  [exterior] phone 390x844: no horizontal page overflow
+PASS  [exterior] phone 390x844: map canvas fills the width  - canvas 512px, viewport 512px (requested 390)
+PASS  [exterior] phone 390x844: Interiors button reachable
+PASS  [exterior] tablet 820x1180: no horizontal page overflow
+PASS  [exterior] tablet 820x1180: map canvas fills the width  - canvas 798px, viewport 798px (requested 820)
+PASS  [exterior] tablet 820x1180: Interiors button reachable
+PASS  [exterior] no SEVERE console errors
+
+16 passed, 0 failed

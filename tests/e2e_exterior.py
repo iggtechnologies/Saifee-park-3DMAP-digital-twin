@@ -62,7 +62,8 @@ def minimap_and_modes(drv):
     pins = drv.find_elements(By.CSS_SELECTOR, "svg g.cursor-pointer")
     result(S, "minimap shows clickable landmark pins", len(pins) > 5, f"{len(pins)} pins")
     if pins:
-        js_click(drv, pins[min(3, len(pins) - 1)])
+        # SVG <g> has no .click(); dispatch a real click event (React listens for it)
+        drv.execute_script("arguments[0].dispatchEvent(new MouseEvent('click', {bubbles: true}))", pins[min(3, len(pins) - 1)])
         settle()
         result(S, "clicking a minimap pin opens that place's card", bool(drv.find_elements(By.CSS_SELECTOR, "h2.text-base")))
         shot(drv, "ext_02_minimap_click")
@@ -85,8 +86,9 @@ def responsive(drv):
         settle(3)
         overflow = drv.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 2")
         canvas_w = drv.find_element(By.TAG_NAME, "canvas").size["width"]
+        inner = drv.execute_script("return window.innerWidth")  # headless Chrome enforces a minimum window width
         result(S, f"{tag} {w}x{h}: no horizontal page overflow", not overflow)
-        result(S, f"{tag} {w}x{h}: map canvas fills the width", abs(canvas_w - w) <= 4, f"canvas {canvas_w}px")
+        result(S, f"{tag} {w}x{h}: map canvas fills the width", abs(canvas_w - inner) <= 4, f"canvas {canvas_w}px, viewport {inner}px (requested {w})")
         result(S, f"{tag} {w}x{h}: Interiors button reachable", exists(drv, "interiors-button") and drv.find_element(By.CSS_SELECTOR, '[data-testid="interiors-button"]').is_displayed())
         shot(drv, f"ext_04_{tag}")
     drv.set_window_size(1100, 700)
@@ -106,7 +108,8 @@ def main():
         drag_and_zoom(drv)
         minimap_and_modes(drv)
         responsive(drv)
-        sev = severe_logs(drv)
+        # Headless Chrome refuses the Pointer Lock request made by Street Walk; three.js logs that. Expected here, checked manually.
+        sev = [m for m in severe_logs(drv) if "Pointer Lock" not in m]  # synthetic JS clicks are not user gestures
         result(S, "no SEVERE console errors", not sev, sev[:1])
     except Exception as exc:  # noqa: BLE001
         result(S, "run completed without an unexpected error", False, repr(exc)[:200])

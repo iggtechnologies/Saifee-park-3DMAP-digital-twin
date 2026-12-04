@@ -1,0 +1,58 @@
+
+> 3dmap@0.0.0 test
+> node tests/run-all.mjs
+
+PASS  [validation] health endpoint  - USDZ converter: Blender found
+PASS  [validation] valid GLB accepted  - 24 triangles
+PASS  [validation] GLB with no geometry rejected  - The file contains no 3D geometry (no meshes with vertex positions). A 
+PASS  [validation] truncated GLB rejected  - GLB header says 2500 bytes but the file has 1250: the upload is trunca
+PASS  [validation] text file renamed .glb rejected by content  - The file content does not look like GLB, USDZ or RoomPlan JSON (even t
+PASS  [validation] .obj rejected with conversion hint  - Unsupported model file type ".obj". Allowed: .glb, .usdz, .json. .obj 
+PASS  [validation] empty file rejected  - The uploaded file is empty.
+PASS  [validation] non-video renamed .mp4 rejected  - Not an MP4/MOV file (no "ftyp" header). Export the walkthrou
+PASS  [validation] unsupported video type (.avi) rejected  - Unsupported video file type ".avi". Allowed: .mp4, .mov, .m4
+PASS  [validation] non-RoomPlan JSON rejected with explanation  - No usable RoomPlan geometry found. Expected a CapturedRoom J
+PASS  [validation] RoomPlan-style JSON accepted and converted  - {"source":"RoomPlan JSON","walls":4,"doors":1,"windows":1,"floors":1,"objects":2,"rooms":1}
+PASS  [validation] text file renamed .usdz rejected by content  - The file content does not look like GLB, USDZ or RoomPlan JSON (even t
+PASS  [validation] valid MP4 accepted; duration and codec read  - codec mp4v, 4.0 s
+PASS  [validation] non-H.264 codec triggers a compatibility warning
+PASS  [import] import succeeds
+PASS  [import] asset is associated with the selected building and floor
+PASS  [import] asset files exist on disk
+PASS  [import] room name + video timestamp stored
+PASS  [import] consumed upload cannot be imported twice (410)  - The model upload expired or was already imported. Please upl
+PASS  [import] upload step flags an already-imported model
+PASS  [import] duplicate for same building+floor refused (409)  - This exact model is already imported for this building and f
+PASS  [import] same model on a different floor is allowed
+PASS  [import] RoomPlan JSON import: GLB generated + rooms listed
+PASS  [import] invalid upload refused at import (422)  - The 3D model did not pass validation: The file contains no 3
+PASS  [import] missing building refused (400)
+PASS  [import] invalid floor refused (400)
+PASS  [import] import without any file refused (400)
+PASS  [import] listing is filtered per building
+PASS  [import] model downloads byte-identical
+PASS  [import] video supports HTTP Range (206) for seeking
+PASS  [import] path traversal in file name blocked
+PASS  [import] room labels editable in-app (PATCH)
+PASS  [import] room names are sanitised
+PASS  [persistence] two interiors stored before restart
+PASS  [persistence] interiors survive a server restart  - 2/2
+PASS  [persistence] assets still downloadable after restart
+PASS  [persistence] new import after restart preserves earlier assets
+PASS  [persistence] server starts even if index.json is corrupt
+PASS  [persistence] corrupt index is quarantined, not deleted
+PASS  [persistence] server survives an aborted upload
+PASS  [persistence] aborted upload creates no interior record
+PASS  [routing] every landmark has a routing status  - 114 landmarks
+PASS  [routing] every landmark has a road distance
+PASS  [routing] most landmarks are routable  - {"routable":101,"no-road-link":2,"area-label":11}
+PASS  [routing] Emerald exists as a landmark
+PASS  [routing] Emerald is flagged as having no road link (not silently routed)  - no-road-link
+PASS  [routing] CGI exists as a landmark
+PASS  [routing] CGI is flagged as having no road link (not silently routed)  - no-road-link
+PASS  [routing] Fatemi Mohalla exists
+PASS  [routing] Fatemi Mohalla is an area label, not a destination  - area-label
+PASS  [routing] Saifee Masjid is routable  - routable
+PASS  [routing] every routable landmark is on the main road network
+
+52 passed, 0 failed

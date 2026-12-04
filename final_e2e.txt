@@ -1,0 +1,25 @@
+PASS  [e2e] exterior: clicking a building opens its card  - Mubarak manzil
+PASS  [e2e] card says no interior uploaded yet
+PASS  [e2e] upload dialog preselects the selected building  - Selected: Mubarak manzil
+PASS  [e2e] Import disabled until a file passes validation
+PASS  [e2e] invalid model shows a clear rejection
+PASS  [e2e] Import stays disabled after a rejected file
+PASS  [e2e] valid GLB passes validation, triangle count shown  - 96 triangles
+PASS  [e2e] video validated: codec, duration and size read  - codec avc1 · 6.0 s · 640×360
+PASS  [e2e] Import enabled once a valid file is uploaded
+PASS  [e2e] import opens the interior viewer
+PASS  [e2e] viewer shows the building name
+PASS  [e2e] 3D model loaded in the viewer
+PASS  [e2e] room list shows both rooms with timestamps  - ['Living room (sample)\n▶ 0:00', 'Kitchen (sample)\n▶ 0:03']
+PASS  [e2e] walkthrough video decodes in the browser  - 6.0s
+PASS  [e2e] clicking a room seeks the video to its timestamp  - currentTime 5.1s
+PASS  [e2e] 'Viewing' indicator follows the room
+PASS  [e2e] user-uploaded interior is not auto-badged SAMPLE
+PASS  [e2e] label toggle works
+PASS  [e2e] exit returns to the exterior map
+PASS  [e2e] the building card now offers Interior View  - Mubarak manzil
+PASS  [e2e] no SEVERE console errors during upload flow
+PASS  [e2e] after server restart + reload the interior is still listed  - ['Mubarak manzil\nGround floor (sample) · 3D + video']
+PASS  [e2e] model and video still load after restart
+
+23 passed, 0 failed

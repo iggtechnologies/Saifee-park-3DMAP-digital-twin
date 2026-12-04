@@ -428,7 +428,13 @@ export function App() {
   const requestCanvasPointerLock = () => {
     const canvas = containerRef.current?.querySelector('canvas');
     if (canvas) {
-      canvas.requestPointerLock();
+      // Chrome rejects the request without a fresh user gesture (e.g. right after Esc). That is harmless: the
+      // on-screen 'click to look around' prompt stays up and the user can simply click again.
+      try {
+        (canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => undefined);
+      } catch {
+        /* ignored, see above */
+      }
     }
   };
 
