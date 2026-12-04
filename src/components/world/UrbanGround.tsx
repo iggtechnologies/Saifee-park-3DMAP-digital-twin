@@ -1,0 +1,83 @@
+import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
+import type { OsmWorldData } from '../../utils/osmLoader';
+import { makeCtx } from '../../utils/groundCtx';
+import { buildRoads } from '../../utils/roadBuilder';
+import { buildCompounds } from '../../utils/compoundBuilder';
+import { scatterTrees } from '../../utils/treeScatter';
+import { getGroundTextures } from '../../utils/groundTextures';
+import type { MeshAcc } from '../../utils/groundGeom';
+import { ProceduralTrees } from './ProceduralTrees';
+import { StreetProps } from './StreetProps';
+import { scatterStreetProps } from '../../utils/streetProps';
+
+interface Props {
+  world: OsmWorldData;
+  showGround: boolean;
+  showRoads: boolean;
+  showTrees: boolean;
+  showStreetFurniture: boolean;
+}
+
+function Layer({ acc, material, shadow = false, order }: { acc: MeshAcc; material: THREE.Material; shadow?: boolean; order: number }) {
+  const geom = useMemo(() => (acc.empty ? null : acc.build()), [acc]);
+  useEffect(() => () => geom?.dispose(), [geom]);
+  if (!geom) return null;
+  return <mesh geometry={geom} material={material} receiveShadow={shadow} castShadow={shadow} renderOrder={order} />;
+}
+
+export function UrbanGround({ world, showGround, showRoads, showTrees, showStreetFurniture }: Props) {
+  const geoms = useMemo(() => {
+    const ctx = makeCtx(world);
+    return { roads: buildRoads(ctx), comp: buildCompounds(ctx), trees: scatterTrees(ctx), props: scatterStreetProps(ctx) };
+  }, [world]);
+
+  const mats = useMemo(() => {
+    const t = getGroundTextures();
+    const std = (p: THREE.MeshStandardMaterialParameters, units: number) =>
+      new THREE.MeshStandardMaterial({ ...p, polygonOffset: true, polygonOffsetFactor: -units, polygonOffsetUnits: -units });
+    return {
+      base: new THREE.MeshStandardMaterial({ map: t.soil, color: '#e6dcc8', roughness: 1 }),
+      residential: std({ map: t.soil, color: '#d2c7b0', roughness: 1 }, 1),
+      grass: std({ map: t.grass, color: '#a9c27f', roughness: 1 }, 2),
+      soil: std({ map: t.concrete, color: '#d9d1c2', roughness: 0.95 }, 3),
+      asphalt: std({ map: t.asphalt, roughnessMap: t.asphaltRough, color: new THREE.Color(3.4, 3.4, 3.6), roughness: 0.92 }, 4),
+      marking: std({ color: '#e8e3d0', roughness: 0.8 }, 5),
+      walk: std({ map: t.concrete, color: '#e6e0d3', roughness: 0.92 }, 3),
+      path: std({ map: t.concrete, color: '#c9c1b1', roughness: 0.95 }, 5),
+      wall: new THREE.MeshStandardMaterial({ map: t.wall, color: '#efe7d8', roughness: 0.93 }),
+      gate: new THREE.MeshStandardMaterial({ map: t.wall, color: '#e6dfd0', roughness: 0.85 }),
+    };
+  }, []);
+
+  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
+
+  return (
+    <group name="urban-ground">
+      {showGround && (
+        <group name="ground-surfaces">
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 0]} receiveShadow>
+            <planeGeometry args={[3600, 3600]} />
+            <primitive object={mats.base} attach="material" />
+          </mesh>
+          <Layer acc={geoms.comp.residential} material={mats.residential} order={1} />
+          <Layer acc={geoms.comp.grass} material={mats.grass} order={2} shadow />
+          <Layer acc={geoms.comp.soil} material={mats.soil} order={3} shadow />
+          <Layer acc={geoms.comp.entry} material={mats.path} order={5} shadow />
+          <Layer acc={geoms.comp.wall} material={mats.wall} order={6} shadow />
+          <Layer acc={geoms.comp.gate} material={mats.gate} order={6} shadow />
+        </group>
+      )}
+      {showRoads && (
+        <group name="road-surfaces">
+          <Layer acc={geoms.roads.asphalt} material={mats.asphalt} order={4} shadow />
+          <Layer acc={geoms.roads.marking} material={mats.marking} order={5} />
+          <Layer acc={geoms.roads.walk} material={mats.walk} order={4} shadow />
+          <Layer acc={geoms.roads.path} material={mats.path} order={5} shadow />
+        </group>
+      )}
+      {showTrees && <ProceduralTrees trees={geoms.trees} />}
+      <StreetProps lights={geoms.props.lights} cars={geoms.props.cars} showLights={showStreetFurniture} showCars={showStreetFurniture} />
+    </group>
+  );
+}

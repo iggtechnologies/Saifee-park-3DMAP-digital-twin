@@ -1,0 +1,57 @@
+{
+  "label": "SAMPLE CONTENT - synthetic test rooms, not a real Saifee Park interior",
+  "floors": [
+    {
+      "floor": 0,
+      "floorLabel": "Ground floor (sample)",
+      "model": "sample-ground.glb",
+      "video": "sample-walkthrough.mp4",
+      "rooms": [
+        {
+          "name": "Living room (sample)",
+          "position": [
+            -1.4,
+            1.2,
+            0
+          ],
+          "videoStartSec": 0
+        },
+        {
+          "name": "Kitchen (sample)",
+          "position": [
+            2.6,
+            1.2,
+            0
+          ],
+          "videoStartSec": 3
+        }
+      ]
+    },
+    {
+      "floor": 1,
+      "floorLabel": "First floor (sample)",
+      "model": "sample-first.glb",
+      "video": null,
+      "rooms": [
+        {
+          "name": "Bedroom (sample)",
+          "position": [
+            -1.5,
+            1.2,
+            0
+          ],
+          "videoStartSec": null
+        },
+        {
+          "name": "Bathroom (sample)",
+          "position": [
+            1.5,
+            1.2,
+            0
+          ],
+          "videoStartSec": null
+        }
+      ]
+    }
+  ]
+}

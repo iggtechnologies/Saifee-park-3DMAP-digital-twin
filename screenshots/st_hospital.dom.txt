@@ -1,0 +1,25 @@
+canvases=1
+Seven Hills Hospital
+Aljamea-Tus-Saifiyah
+Seven Hills Health Care Private Limited Hospital Blood Bank
+Dr.Pintos Pathological Laboratory
+Chiranjeevi Nursing Home
+Gokul Maternity & Surgical Home
+Nav Gomantak
+SevenHills Reliance Foundation Hospital
+Burhani Mohalla
+SAIFEE PARK 3D
+
+Interactive Neighbourhood Digital Twin
+
+Route
+Aerial 3D
+Street Walk
+MAROL / SAIFEE PARK OSM
+Hide
+Masjid
+Mohallas
+Medical
+Education
+Shops
+Gate

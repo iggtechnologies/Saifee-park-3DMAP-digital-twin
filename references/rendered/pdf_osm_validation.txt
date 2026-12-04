@@ -1,0 +1,28 @@
+﻿8 control pairs used in fit
+
+Similarity fit: 0.640 m per PDF point, rotation 0.5 deg, RMS residual 16.0 m
+Reflection needed: False
+
+label                         PDF xy (pt)       OSM xz (m)           PDF->m  resid m
+Saifee Masjid                  (308, 404)       (0.0, 0.0)         (-1, 10)     10.5
+Mubarak                        (395, 412)     (52.2, 15.6)         (55, 16)      2.4
+Al Duvairat                    (399, 442)     (48.2, 67.4)         (57, 36)     33.0
+Fakhri                         (134, 453)    (-94.9, 52.7)       (-113, 41)     21.6
+Shamik                         (239, 335)   (-49.5, -39.8)       (-45, -34)      7.3
+Zainee                         (204, 367)   (-62.0, -21.7)       (-67, -14)      9.7
+Al Burhan                      (297, 312)   (-11.5, -56.4)        (-8, -49)      8.5
+Old Jamali / Jamali CHS        (352, 287)    (22.9, -75.6)        (28, -64)     12.5
+Al Jamea (inset image)         (341, 177)   (25.0, -199.5)       (21, -134)     65.4  (excluded)
+
+Ordinal relationships asserted by the PDF vs OSM (x east, z south):
+  OK  Mubarak is east of the Masjid
+  OK  Al Duvairat is east of the Masjid
+  OK  Al Duvairat is south of Mubarak
+  OK  Zainee is west of the Masjid
+  OK  Fakhri is west of the Masjid
+  OK  Fakhri is south of the Masjid
+  OK  Al Burhan is north of the Masjid
+  OK  Shamik is north of the Masjid
+  OK  Jamali is north of the Masjid
+  OK  Al Jamea is north of the Masjid
+done

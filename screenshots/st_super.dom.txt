@@ -1,0 +1,31 @@
+canvases=1
+Seven Hills Hospital
+Al Duvairat
+Mubarak manzil
+Poorti Supermarket
+tanvi
+Aljamea-Tus-Saifiyah
+Marol
+Seven Hills Health Care Private Limited Hospital Blood Bank
+Dr.Pintos Pathological Laboratory
+Sugun Hospital Multispeciality Diagnostic, Icu
+Chiranjeevi Nursing Home
+Gokul Maternity & Surgical Home
+monica momos
+Delight corner
+Nav Gomantak
+SevenHills Reliance Foundation Hospital
+Chums Cafe
+Saifee Park / Masjid Gate
+Burhani Mohalla
+Zainee Mohalla
+Jamali Mohalla
+Fatemi Mohalla
+Saifee Mohalla
+Badri Mohalla
+Ezzi Mohalla
+Kohinoor Bakery
+Decent Tailor
+S.P. Tutorial
+Bhd. Frankie Video
+Opp. Frankie Video

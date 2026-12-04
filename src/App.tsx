@@ -1,0 +1,546 @@
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Footprints, Globe, MousePointerClick, Sparkles } from 'lucide-react';
+import { BUILDINGS } from './data/buildings';
+import { LANDMARKS } from './data/landmarks';
+import type {
+  CameraMode,
+  Landmark,
+  LayerVisibility,
+} from './types/map';
+import { loadOsmWorld, type OsmWorldData } from './utils/osmLoader';
+import { setOsmColliders } from './utils/collision';
+import { planBuildings } from './utils/buildingPlan';
+import { describeApproximation } from './utils/buildingArchetype';
+import {
+  findNearestNodeId,
+  findShortestRoute,
+  getNodeById,
+  setActiveRoadGraph,
+} from './utils/routing';
+import type { AerialCameraCommand } from './components/cameras/AerialCamera';
+import { SaifeeParkScene } from './components/world/SaifeeParkScene';
+import { SearchAndDirections } from './components/ui/SearchAndDirections';
+import {
+  LandmarkInfoCard,
+  type MasjidViewPreset,
+  type SelectedPlaceInfo,
+} from './components/ui/LandmarkInfoCard';
+import { MapControls } from './components/ui/MapControls';
+import { Minimap } from './components/ui/Minimap';
+
+/**
+ * Optional deep-link / test hook: `?cam=px,py,pz,tx,ty,tz` sets the initial aerial camera,
+ * `?ground=0` hides the procedural ground layer. Defaults are unchanged when absent.
+ */
+function readCamParam(): AerialCameraCommand | null {
+  if (typeof window === 'undefined') return null;
+  const raw = new URLSearchParams(window.location.search).get('cam');
+  if (!raw) return null;
+  const v = raw.split(',').map(Number);
+  if (v.length !== 6 || v.some((n) => !Number.isFinite(n))) return null;
+  return { id: 1, position: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]] };
+}
+
+const INITIAL_AERIAL_COMMAND: AerialCameraCommand = readCamParam() ?? {
+  id: 1,
+  position: [35, 115, 135],
+  target: [0, 0, 0],
+};
+
+const INITIAL_GROUND_VISIBLE =
+  typeof window === 'undefined' || new URLSearchParams(window.location.search).get('ground') !== '0';
+
+const DEFAULT_STREET_SPAWN: [number, number, number] = [5, 0, 53];
+
+export function App() {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [osmWorld, setOsmWorld] = useState<OsmWorldData | null>(null);
+  const [osmFailed, setOsmFailed] = useState(false);
+
+  const [cameraMode, setCameraMode] = useState<CameraMode>('aerial');
+  const [layers, setLayers] = useState<LayerVisibility>({
+    ground: INITIAL_GROUND_VISIBLE,
+    buildings: true,
+    roads: true,
+    landmarks: true,
+    trees: true,
+    streetFurniture: true,
+    routes: true,
+    areaLabels: true,
+  });
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [routeOriginId, setRouteOriginId] = useState<string>('current-position');
+  const [routeDestId, setRouteDestId] = useState<string>('');
+
+  const [aerialCommand, setAerialCommand] = useState<AerialCameraCommand | null>(
+    INITIAL_AERIAL_COMMAND,
+  );
+  const [zoomDeltaSignal, setZoomDeltaSignal] = useState<{
+    id: number;
+    factor: number;
+  } | null>(null);
+
+  const [spawnPosition, setSpawnPosition] = useState<[number, number, number]>(
+    DEFAULT_STREET_SPAWN,
+  );
+  const [spawnSignal, setSpawnSignal] = useState<number>(1);
+  const [spawnHeadingDeg, setSpawnHeadingDeg] = useState(0);
+  const [isPointerLocked, setIsPointerLocked] = useState(false);
+
+  const [playerPos, setPlayerPos] = useState<[number, number]>([
+    DEFAULT_STREET_SPAWN[0],
+    DEFAULT_STREET_SPAWN[2],
+  ]);
+  const [headingDeg, setHeadingDeg] = useState<number>(0);
+  const [nearbyLandmark, setNearbyLandmark] = useState<Landmark | null>(null);
+
+  const [minimapVisible, setMinimapVisible] = useState(true);
+  const [minimapExpanded, setMinimapExpanded] = useState(false);
+
+  // Load real-world OpenStreetMap GeoJSON on startup
+  useEffect(() => {
+    let active = true;
+    loadOsmWorld()
+      .then((data) => {
+        if (!active) return;
+        setActiveRoadGraph(data.roadNodes, data.roadEdges);
+        setOsmColliders(data.buildings, data.bounds);
+        setOsmWorld(data);
+        const masjid = data.landmarks.find((l) => /saifee masjid/i.test(l.name));
+        if (masjid) {
+          setRouteOriginId(masjid.id);
+        }
+        const gate = data.landmarks.find((landmark) => landmark.category === 'gate');
+        if (gate?.walkPosition) {
+          setSpawnPosition(gate.walkPosition);
+          setSpawnHeadingDeg(gate.walkHeadingDeg ?? 0);
+          setPlayerPos([gate.walkPosition[0], gate.walkPosition[2]]);
+          setSpawnSignal((signal) => signal + 1);
+        }
+      })
+      .catch((err) => {
+        console.error('OSM GeoJSON load error:', err);
+        if (active) setOsmFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeLandmarks = osmWorld?.landmarks ?? LANDMARKS;
+  const currentRoadNodeId = useMemo(
+    () => findNearestNodeId(playerPos[0], playerPos[1]),
+    [playerPos],
+  );
+  const saifeeMasjidId = useMemo(() => {
+    const found = activeLandmarks.find((l) => /saifee masjid/i.test(l.name));
+    return found?.id ?? 'LANDMARK_Saifee_Masjid_PROXY';
+  }, [activeLandmarks]);
+
+  // Resolve selected place info from OSM landmarks/buildings or fallback
+  const selectedPlace = useMemo<SelectedPlaceInfo | null>(() => {
+    if (!selectedId) return null;
+    const lm = activeLandmarks.find((l) => l.id === selectedId);
+    if (lm) {
+      // Named OSM buildings: show the drawn storeys / archetype instead of the loader's generic text
+      const bld = osmWorld?.buildings.find((b) => b.id === lm.id && !b.isSaifeeMasjid);
+      if (bld && osmWorld) {
+        const arch = planBuildings(osmWorld).info.get(bld.id)?.arch ?? 'apartmentA';
+        return {
+          id: lm.id,
+          name: lm.name,
+          category: lm.category,
+          zone: lm.zone,
+          description: describeApproximation(arch, bld.levels, bld.osmLevels),
+          accuracy: 'approximate',
+          sourceNote: 'Name and footprint position: OpenStreetMap. Everything else is an approximation.',
+        };
+      }
+      return {
+        id: lm.id,
+        name: lm.name,
+        category: lm.category,
+        zone: lm.zone,
+        description: lm.description,
+        accuracy: lm.accuracy,
+        sourceNote: lm.sourceNote,
+      };
+    }
+    const ob = osmWorld?.buildings.find((b) => b.id === selectedId);
+    if (ob) {
+      return {
+        id: ob.id,
+        name: ob.name,
+        category: 'building',
+        zone: 'marol',
+        description: describeApproximation(
+          (osmWorld && planBuildings(osmWorld).info.get(ob.id)?.arch) || 'apartmentA',
+          ob.levels,
+          ob.osmLevels,
+        ),
+        accuracy: 'approximate',
+        sourceNote: 'Footprint position: OpenStreetMap (references/export.geojson). Everything else is an approximation.',
+      };
+    }
+    const b = BUILDINGS.find((bld) => bld.id === selectedId);
+    if (b) {
+      return {
+        id: b.id,
+        name: b.name,
+        category: b.category,
+        zone: b.zone,
+        description: b.description,
+        accuracy: b.accuracy,
+        sourceNote: 'Approximate 3D footprint derived from ColonyMAP.pdf.',
+      };
+    }
+    return null;
+  }, [selectedId, activeLandmarks, osmWorld]);
+
+  // Compute active route using A* over the real OSM road graph
+  const activeRoute = useMemo(() => {
+    if (!routeDestId) return null;
+    const endLm = activeLandmarks.find((l) => l.id === routeDestId);
+    if (!endLm) return null;
+
+    let startNodeId = currentRoadNodeId;
+    if (routeOriginId !== 'current-position') {
+      const startLm = activeLandmarks.find((l) => l.id === routeOriginId);
+      if (startLm && startLm.nearestNodeId) startNodeId = startLm.nearestNodeId;
+    }
+
+    return findShortestRoute(startNodeId, endLm.nearestNodeId);
+  }, [routeOriginId, routeDestId, currentRoadNodeId, activeLandmarks]);
+
+  const focusPlace = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+      const lm = activeLandmarks.find((l) => l.id === id);
+      if (lm) {
+        setAerialCommand({
+          id: Date.now(),
+          position: [
+            lm.focusTarget[0] + lm.cameraOffset[0],
+            lm.focusTarget[1] + lm.cameraOffset[1],
+            lm.focusTarget[2] + lm.cameraOffset[2],
+          ],
+          target: lm.focusTarget,
+        });
+        return;
+      }
+      const ob = osmWorld?.buildings.find((b) => b.id === id);
+      if (ob) {
+        setAerialCommand({
+          id: Date.now(),
+          position: [ob.center[0] + 28, ob.height + 24, ob.center[1] + 32],
+          target: [ob.center[0], ob.height * 0.4, ob.center[1]],
+        });
+        return;
+      }
+      const b = BUILDINGS.find((bld) => bld.id === id);
+      if (b) {
+        setAerialCommand({
+          id: Date.now(),
+          position: [b.position[0] + 28, b.size[1] + 22, b.position[2] + 32],
+          target: [b.position[0], b.size[1] * 0.4, b.position[2]],
+        });
+      }
+    },
+    [activeLandmarks, osmWorld],
+  );
+
+  const handleSelectPlace = useCallback((id: string) => {
+    setSelectedId(id);
+  }, []);
+
+  const handleWalkHere = useCallback(
+    (id: string) => {
+      const lm = activeLandmarks.find((l) => l.id === id);
+      if (lm?.walkPosition) {
+        setSpawnPosition(lm.walkPosition);
+        setSpawnHeadingDeg(lm.walkHeadingDeg ?? 0);
+        setSpawnSignal((s) => s + 1);
+        setCameraMode('first-person');
+        return;
+      }
+      if (lm && lm.nearestNodeId) {
+        const node = getNodeById(lm.nearestNodeId);
+        if (node) {
+          setSpawnPosition([node.position[0], 0, node.position[1]]);
+          setSpawnHeadingDeg(0);
+          setSpawnSignal((s) => s + 1);
+          setCameraMode('first-person');
+          return;
+        }
+      }
+      const ob = osmWorld?.buildings.find((b) => b.id === id);
+      if (ob) {
+        const nearId = findNearestNodeId(ob.center[0], ob.center[1]);
+        const node = getNodeById(nearId);
+        if (node) {
+          setSpawnPosition([node.position[0], 0, node.position[1]]);
+          setSpawnHeadingDeg(0);
+          setSpawnSignal((s) => s + 1);
+          setCameraMode('first-person');
+        }
+      }
+    },
+    [activeLandmarks, osmWorld],
+  );
+
+  const handleNavigateHere = useCallback(
+    (id: string) => {
+      const lm = activeLandmarks.find((l) => l.id === id);
+      if (lm) {
+        setRouteDestId(lm.id);
+        return;
+      }
+      const ob = osmWorld?.buildings.find((b) => b.id === id);
+      if (ob && activeLandmarks.length > 0) {
+        let bestLm = activeLandmarks[0];
+        let bestDist = Infinity;
+        for (const cand of activeLandmarks) {
+          const d = Math.hypot(cand.position[0] - ob.center[0], cand.position[2] - ob.center[1]);
+          if (d < bestDist) {
+            bestDist = d;
+            bestLm = cand;
+          }
+        }
+        setRouteDestId(bestLm.id);
+      }
+    },
+    [activeLandmarks, osmWorld],
+  );
+
+  const handleSetCameraMode = useCallback((mode: CameraMode) => {
+    if (mode === 'aerial' && document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+    setCameraMode(mode);
+  }, []);
+
+  const handleResetAerial = useCallback(() => {
+    setCameraMode('aerial');
+    setAerialCommand({
+      id: Date.now(),
+      position: [35, 115, 135],
+      target: [0, 0, 0],
+    });
+  }, []);
+
+  const handleMasjidPreset = useCallback((preset: MasjidViewPreset) => {
+    setCameraMode('aerial');
+    const presets: Record<
+      MasjidViewPreset,
+      { position: [number, number, number]; target: [number, number, number] }
+    > = {
+      front: { position: [18, 9, 36], target: [0, 6, 2] },
+      elevated: { position: [26, 29, 30], target: [0, 10, 0] },
+      rooftop: { position: [-24, 28, 16], target: [2, 13, -6] },
+      surroundings: { position: [45, 55, 65], target: [0, 6, 0] },
+    };
+    const p = presets[preset];
+    setAerialCommand({ id: Date.now(), position: p.position, target: p.target });
+  }, []);
+
+  const handleToggleLayer = useCallback((key: keyof LayerVisibility) => {
+    setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
+
+  const handleToggleFullscreen = useCallback(() => {
+    if (!document.fullscreenElement) {
+      containerRef.current?.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  }, []);
+
+  const handlePlayerMove = useCallback((x: number, z: number, heading: number) => {
+    setPlayerPos([x, z]);
+    setHeadingDeg(heading);
+  }, []);
+
+  const handleInteractLandmark = useCallback((lm: Landmark) => {
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+    setSelectedId(lm.id);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
+        return;
+      }
+      if (e.code === 'KeyM') {
+        setMinimapVisible((v) => !v);
+      } else if (e.code === 'KeyV') {
+        setCameraMode((prev) => {
+          const next = prev === 'aerial' ? 'first-person' : 'aerial';
+          if (next === 'aerial' && document.pointerLockElement) {
+            document.exitPointerLock();
+          }
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const requestCanvasPointerLock = () => {
+    const canvas = containerRef.current?.querySelector('canvas');
+    if (canvas) {
+      canvas.requestPointerLock();
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="relative w-screen h-screen overflow-hidden bg-slate-950">
+      <SaifeeParkScene
+        osmWorld={osmWorld}
+        osmFailed={osmFailed}
+        saifeeMasjidId={saifeeMasjidId}
+        cameraMode={cameraMode}
+        layers={layers}
+        selectedId={selectedId}
+        activeRoute={activeRoute}
+        aerialCommand={aerialCommand}
+        zoomDeltaSignal={zoomDeltaSignal}
+        spawnPosition={spawnPosition}
+        spawnHeadingDeg={spawnHeadingDeg}
+        spawnSignal={spawnSignal}
+        isPointerLocked={isPointerLocked}
+        onPointerLockChange={setIsPointerLocked}
+        onHeadingChange={setHeadingDeg}
+        onPlayerMove={handlePlayerMove}
+        onSelectPlace={handleSelectPlace}
+        onFocusPlace={focusPlace}
+        onNearbyLandmarkChange={setNearbyLandmark}
+        onInteractLandmark={handleInteractLandmark}
+        onClearSelection={() => setSelectedId(null)}
+      />
+
+      <SearchAndDirections
+        landmarks={activeLandmarks}
+        osmBuildings={osmWorld?.buildings}
+        selectedId={selectedId}
+        routeOriginId={routeOriginId}
+        routeDestId={routeDestId}
+        activeRoute={activeRoute}
+        onSelectPlace={focusPlace}
+        onSetRouteOrigin={setRouteOriginId}
+        onSetRouteDest={setRouteDestId}
+        onResetRoute={() => setRouteDestId('')}
+      />
+
+      <MapControls
+        cameraMode={cameraMode}
+        headingDeg={headingDeg}
+        layers={layers}
+        onSetCameraMode={handleSetCameraMode}
+        onResetAerial={handleResetAerial}
+        onZoomIn={() => setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })}
+        onZoomOut={() => setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })}
+        onToggleLayer={handleToggleLayer}
+        onToggleFullscreen={handleToggleFullscreen}
+      />
+
+      <LandmarkInfoCard
+        place={selectedPlace}
+        onClose={() => setSelectedId(null)}
+        onWalkHere={handleWalkHere}
+        onNavigateHere={handleNavigateHere}
+        onMasjidPreset={handleMasjidPreset}
+      />
+
+      <Minimap
+        osmWorld={osmWorld}
+        visible={minimapVisible}
+        expanded={minimapExpanded}
+        playerPos={playerPos}
+        headingDeg={headingDeg}
+        activeRoute={activeRoute}
+        selectedId={selectedId}
+        onToggleVisible={() => setMinimapVisible((v) => !v)}
+        onToggleExpanded={() => setMinimapExpanded((v) => !v)}
+        onSelectLandmark={focusPlace}
+      />
+
+      {cameraMode === 'first-person' && isPointerLocked && (
+        <>
+          <div className="fixed inset-0 pointer-events-none flex items-center justify-center z-20">
+            <div className="w-2 h-2 rounded-full bg-white/80 ring-2 ring-slate-900/60" />
+          </div>
+          {nearbyLandmark && (
+            <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4 py-2 rounded-full bg-slate-900/90 border border-emerald-500/50 text-white text-xs font-semibold shadow-xl flex items-center gap-2">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+              <span>
+                Near <strong>{nearbyLandmark.name}</strong> â€” Press{' '}
+                <kbd className="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">E</kbd>{' '}
+                to inspect
+              </span>
+            </div>
+          )}
+        </>
+      )}
+
+      {cameraMode === 'first-person' && !isPointerLocked && (
+        <div className="fixed inset-0 z-20 bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4 pointer-events-auto">
+          <div className="w-full max-w-md bg-slate-900/95 border border-slate-700/80 rounded-2xl p-6 shadow-2xl text-center space-y-4">
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+              <Footprints className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-white">Street Walk Exploration</h2>
+              <p className="text-xs text-slate-300 mt-1">
+                Walk freely through Marol &amp; Saifee Park streets at human eye height with full 3D collision.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-left text-[11px] text-slate-300 bg-slate-800/70 p-3 rounded-xl">
+              <div>
+                <kbd className="font-bold text-white">W A S D</kbd> â€” Walk
+              </div>
+              <div>
+                <kbd className="font-bold text-white">Mouse</kbd> â€” Look around
+              </div>
+              <div>
+                <kbd className="font-bold text-white">Shift</kbd> â€” Sprint
+              </div>
+              <div>
+                <kbd className="font-bold text-white">Space</kbd> â€” Jump
+              </div>
+              <div>
+                <kbd className="font-bold text-white">E</kbd> â€” Inspect landmark
+              </div>
+              <div>
+                <kbd className="font-bold text-white">ESC</kbd> â€” Release mouse
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                onClick={requestCanvasPointerLock}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg"
+              >
+                <MousePointerClick className="w-4 h-4" />
+                Click to Start Walking
+              </button>
+              <button
+                onClick={() => handleSetCameraMode('aerial')}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Globe className="w-4 h-4" />
+                Exit to Aerial
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;
