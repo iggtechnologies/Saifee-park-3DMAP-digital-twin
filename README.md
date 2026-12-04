@@ -102,3 +102,4 @@ The running app (`npm run dev`) now draws the real OpenStreetMap neighbourhood p
 - Photo-based Saifee Masjid, Al Jamea and gate refinement (no verified photographs available).
 - Performance measured only under software rendering.
 "# 3DMap" 
+"# 3DMap" 
