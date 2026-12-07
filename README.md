@@ -86,3 +86,4 @@ python tests/e2e_exterior.py   # exterior interaction test
 - `docs/ARCHITECTURE.md`: how it is built
 - `docs/TEST_REPORT.md`: what was verified and what was not
 "# Saifee-Park-3DMap-IGG" 
+"# Saifee-park-3DMAP-digital-twin" 
