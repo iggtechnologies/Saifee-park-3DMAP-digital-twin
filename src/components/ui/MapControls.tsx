@@ -167,6 +167,11 @@ export function MapControls({
               </label>
             ))}
           </div>
+          {layers.satellite && (
+            <p className="mt-1.5 px-2 text-[9px] text-slate-500">
+              Satellite imagery © Esri, Maxar, Earthstar Geographics
+            </p>
+          )}
 
           <div className="mt-3 pt-2.5 border-t border-slate-800 space-y-1.5">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 font-bold">

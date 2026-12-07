@@ -92,9 +92,22 @@ export function UrbanGround({ world, showGround, showRoads, showTrees, showStree
     <group name="urban-ground">
       {showGround && (
         <group name="ground-surfaces">
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 0]} receiveShadow visible={baseOpacity > 0.02}>
+          <mesh
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, -0.08, 0]}
+            receiveShadow
+            renderOrder={-1}
+            visible={baseOpacity > 0.02}
+          >
             <planeGeometry args={[3600, 3600]} />
-            <meshStandardMaterial map={mats.soilMap} color="#e6dcc8" roughness={1} transparent opacity={baseOpacity} />
+            <meshStandardMaterial
+              map={mats.soilMap}
+              color="#e6dcc8"
+              roughness={1}
+              transparent={baseOpacity < 0.99}
+              opacity={baseOpacity}
+              depthWrite={baseOpacity >= 0.99}
+            />
           </mesh>
           <Layer acc={geoms.comp.residential} material={mats.residential} order={1} />
           <Layer acc={geoms.comp.grass} material={mats.grass} order={2} shadow />

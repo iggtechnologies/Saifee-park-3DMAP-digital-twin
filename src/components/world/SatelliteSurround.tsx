@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { lonLatToXZ } from '../../utils/osmLoader';
@@ -8,6 +8,11 @@ import type { QualityTier } from '../../utils/deviceProfile';
 const ORIGIN_LAT = 19.11413;
 const ORIGIN_LON = 72.875916;
 const ZOOM = 15;
+const MAX_CACHED_TILES = 25;
+
+// Persistent module-level cache so zooming in/out or switching modes never re-downloads tiles.
+const tileTextureCache = new Map<string, THREE.Texture>();
+const sharedTileGeom = new THREE.PlaneGeometry(1, 1);
 
 interface TileSpec {
   key: string;
@@ -64,52 +69,90 @@ function buildTileGrid(radiusTiles: number): TileSpec[] {
   return tiles;
 }
 
-function SatelliteTile({
+function setCachedTexture(url: string, tex: THREE.Texture) {
+  if (tileTextureCache.size >= MAX_CACHED_TILES && !tileTextureCache.has(url)) {
+    const oldestKey = tileTextureCache.keys().next().value;
+    if (oldestKey) {
+      tileTextureCache.get(oldestKey)?.dispose();
+      tileTextureCache.delete(oldestKey);
+    }
+  }
+  tileTextureCache.set(url, tex);
+}
+
+const SatelliteTile = memo(function SatelliteTile({
   tile,
   opacity,
 }: {
   tile: TileSpec;
   opacity: number;
 }) {
-  const [tex, setTex] = useState<THREE.Texture | null>(null);
+  const [tex, setTex] = useState<THREE.Texture | null>(() => tileTextureCache.get(tile.url) ?? null);
 
   useEffect(() => {
+    const existing = tileTextureCache.get(tile.url);
+    if (existing) {
+      return;
+    }
+
     let active = true;
-    let loaded: THREE.Texture | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin('anonymous');
-    loader.load(
-      tile.url,
-      (t) => {
-        if (!active) {
-          t.dispose();
-          return;
-        }
-        t.colorSpace = THREE.SRGBColorSpace;
-        t.anisotropy = 4;
-        loaded = t;
-        setTex(t);
-      },
-      undefined,
-      () => {
-        // Offline or network-blocked environments silently fall back to the base ground plane.
-      },
-    );
+
+    const attemptLoad = (retriesLeft: number) => {
+      if (!active) return;
+      loader.load(
+        tile.url,
+        (t) => {
+          if (!active) {
+            t.dispose();
+            return;
+          }
+          t.colorSpace = THREE.SRGBColorSpace;
+          t.wrapS = THREE.ClampToEdgeWrapping;
+          t.wrapT = THREE.ClampToEdgeWrapping;
+          t.minFilter = THREE.LinearMipmapLinearFilter;
+          t.magFilter = THREE.LinearFilter;
+          t.anisotropy = 4;
+          setCachedTexture(tile.url, t);
+          setTex(t);
+        },
+        undefined,
+        () => {
+          if (!active || retriesLeft <= 0) return;
+          timer = setTimeout(() => attemptLoad(retriesLeft - 1), 1500);
+        },
+      );
+    };
+
+    attemptLoad(2);
+
     return () => {
       active = false;
-      loaded?.dispose();
+      if (timer) clearTimeout(timer);
     };
   }, [tile.url]);
 
   if (!tex) return null;
 
   return (
-    <mesh position={[tile.cx, -0.055, tile.cz]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-      <planeGeometry args={[tile.w + 1.5, tile.h + 1.5]} />
-      <meshBasicMaterial map={tex} transparent opacity={opacity} depthWrite={false} />
+    <mesh
+      position={[tile.cx, -0.18, tile.cz]}
+      rotation={[-Math.PI / 2, 0, 0]}
+      scale={[tile.w, tile.h, 1]}
+      geometry={sharedTileGeom}
+      renderOrder={-2}
+    >
+      <meshBasicMaterial
+        map={tex}
+        transparent
+        opacity={opacity}
+        depthWrite={false}
+      />
     </mesh>
   );
-}
+});
 
 interface SatelliteSurroundProps {
   visible: boolean;
@@ -119,8 +162,9 @@ interface SatelliteSurroundProps {
 }
 
 /**
- * Progressive Esri World Imagery satellite tiles covering Marol & Andheri (~3.5–5.8 km).
- * Only fetches and fades in when the user zooms out in Aerial mode.
+ * Geo-aligned Esri World Imagery satellite tiles covering Marol & Andheri (~3.5–5.8 km).
+ * Uses a persistent texture cache and sits cleanly below UrbanGround (y = -0.18, renderOrder = -2)
+ * with zero tile overlap to eliminate z-fighting and prevent disappearing on zoom/pan.
  */
 export function SatelliteSurround({
   visible,
@@ -128,9 +172,9 @@ export function SatelliteSurround({
   qualityTier,
   onBlendChange,
 }: SatelliteSurroundProps) {
-  const [enabled, setEnabled] = useState(false);
+  const [activated, setActivated] = useState(false);
   const [opacity, setOpacity] = useState(0);
-  const stateRef = useRef({ lastCheck: -1, enabled: false, opacity: 0 });
+  const stateRef = useRef({ lastCheck: -1, activated: false, opacity: 0 });
 
   const radiusTiles = qualityTier === 'low' ? 1 : 2; // 3x3 (~3.5 km) or 5x5 (~5.8 km)
   const tiles = useMemo(() => buildTileGrid(radiusTiles), [radiusTiles]);
@@ -138,14 +182,12 @@ export function SatelliteSurround({
   useFrame(({ camera, controls, clock }) => {
     const now = clock.elapsedTime;
     const st = stateRef.current;
-    if (st.lastCheck >= 0 && now - st.lastCheck < 0.2) return;
+    if (st.lastCheck >= 0 && now - st.lastCheck < 0.15) return;
     st.lastCheck = now;
 
     if (!visible || cameraMode !== 'aerial') {
-      if (st.enabled || st.opacity !== 0) {
-        st.enabled = false;
+      if (st.opacity !== 0) {
         st.opacity = 0;
-        setEnabled(false);
         setOpacity(0);
         onBlendChange?.(0);
       }
@@ -154,24 +196,29 @@ export function SatelliteSurround({
 
     const ctrl = controls as unknown as { target?: THREE.Vector3 } | null;
     const dist = ctrl?.target ? camera.position.distanceTo(ctrl.target) : camera.position.y;
-    const nextOpacity = Number(THREE.MathUtils.clamp((dist - 105) / 115, 0, 1).toFixed(2));
-    const nextEnabled = dist >= 100;
 
-    if (nextEnabled !== st.enabled) {
-      st.enabled = nextEnabled;
-      setEnabled(nextEnabled);
+    // Smooth fade-in from 65m to 180m so satellite context stays stable during pan/zoom.
+    const nextOpacity = Number(THREE.MathUtils.clamp((dist - 65) / 115, 0, 1).toFixed(2));
+    if (!st.activated && dist >= 75) {
+      st.activated = true;
+      setActivated(true);
     }
-    if (Math.abs(nextOpacity - st.opacity) >= 0.05 || (nextOpacity === 0 && st.opacity !== 0) || (nextOpacity === 1 && st.opacity !== 1)) {
+
+    if (
+      Math.abs(nextOpacity - st.opacity) >= 0.04 ||
+      (nextOpacity === 0 && st.opacity !== 0) ||
+      (nextOpacity === 1 && st.opacity !== 1)
+    ) {
       st.opacity = nextOpacity;
       setOpacity(nextOpacity);
       onBlendChange?.(nextOpacity);
     }
   });
 
-  if (!visible || !enabled || opacity <= 0.01) return null;
+  if (!activated) return null;
 
   return (
-    <group name="satellite-surround">
+    <group name="satellite-surround" visible={visible && cameraMode === 'aerial' && opacity > 0.01}>
       {tiles.map((tile) => (
         <SatelliteTile key={tile.key} tile={tile} opacity={opacity} />
       ))}
