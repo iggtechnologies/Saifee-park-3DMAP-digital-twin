@@ -170,6 +170,7 @@ interface SaifeeParkSceneProps {
   qualitySettings?: QualitySettings;
   paused?: boolean;
   onQualityProfileChange?: (profile: QualityProfile) => void;
+  onZoomOutToGeo?: (state: { targetX: number; targetZ: number; bearingDeg: number; pitchDeg: number }) => void;
   onPointerLockChange: (locked: boolean) => void;
   onHeadingChange: (headingDeg: number) => void;
   onPlayerMove: (x: number, z: number, headingDeg: number) => void;
@@ -198,6 +199,7 @@ export function SaifeeParkScene({
   qualitySettings = QUALITY_PRESETS.balanced,
   paused = false,
   onQualityProfileChange,
+  onZoomOutToGeo,
   onPointerLockChange,
   onHeadingChange,
   onPlayerMove,
@@ -289,10 +291,11 @@ export function SaifeeParkScene({
         </Suspense>
 
         <AerialCamera
-          enabled={cameraMode === 'aerial'}
+          enabled={cameraMode === 'aerial' && !paused}
           command={aerialCommand}
           zoomDeltaSignal={zoomDeltaSignal}
           onHeadingChange={onHeadingChange}
+          onZoomOutToGeo={onZoomOutToGeo}
         />
 
         <FirstPersonController

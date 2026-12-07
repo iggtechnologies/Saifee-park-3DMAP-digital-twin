@@ -14,9 +14,12 @@ import {
 } from 'lucide-react';
 import type { CameraMode, LayerVisibility } from '../../types/map';
 import type { QualityMode, QualityProfile } from '../../utils/qualityManager';
+import type { GeoLevel } from '../geo/GeographicMapView';
 
 interface MapControlsProps {
   cameraMode: CameraMode;
+  geoLevel?: GeoLevel;
+  onSelectGeoLevel?: (level: GeoLevel) => void;
   headingDeg: number;
   layers: LayerVisibility;
   qualityMode?: QualityMode;
@@ -45,6 +48,8 @@ const LAYER_LABELS: { key: keyof LayerVisibility; label: string }[] = [
 
 export function MapControls({
   cameraMode,
+  geoLevel = 'twin',
+  onSelectGeoLevel,
   headingDeg,
   layers,
   qualityMode = 'auto',
@@ -192,6 +197,36 @@ export function MapControls({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Geographic Scale Switcher (3D Twin -> Andheri -> Mumbai -> Earth) */}
+      {cameraMode === 'aerial' && onSelectGeoLevel && (
+        <div
+          className="fixed top-[152px] right-2.5 md:top-auto md:bottom-4 md:left-1/2 md:-translate-x-1/2 md:right-auto z-20 bg-slate-900/90 backdrop-blur-md border border-slate-700/70 rounded-xl p-1 shadow-xl flex items-center gap-0.5"
+          data-testid="geo-level-switcher"
+        >
+          {(
+            [
+              ['twin', '3D Twin'],
+              ['andheri', 'Andheri'],
+              ['mumbai', 'Mumbai'],
+              ['earth', 'Earth'],
+            ] as [GeoLevel, string][]
+          ).map(([lvl, label]) => (
+            <button
+              key={lvl}
+              type="button"
+              onClick={() => onSelectGeoLevel(lvl)}
+              className={`px-2 md:px-2.5 py-1 rounded-lg text-[10px] md:text-[11px] font-semibold transition-colors ${
+                geoLevel === lvl
+                  ? 'bg-sky-600 text-white shadow'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       )}
 

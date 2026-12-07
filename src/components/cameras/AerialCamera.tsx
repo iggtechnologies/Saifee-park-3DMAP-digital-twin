@@ -15,6 +15,7 @@ interface AerialCameraProps {
   command: AerialCameraCommand | null;
   zoomDeltaSignal: { id: number; factor: number } | null;
   onHeadingChange: (headingDeg: number) => void;
+  onZoomOutToGeo?: (state: { targetX: number; targetZ: number; bearingDeg: number; pitchDeg: number }) => void;
 }
 
 export function AerialCamera({
@@ -22,6 +23,7 @@ export function AerialCamera({
   command,
   zoomDeltaSignal,
   onHeadingChange,
+  onZoomOutToGeo,
 }: AerialCameraProps) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const { camera } = useThree();
@@ -37,9 +39,11 @@ export function AerialCamera({
   const lastHeadingRef = useRef(0);
   const dirVecRef = useRef(new THREE.Vector3());
   const offsetVecRef = useRef(new THREE.Vector3());
+  const geoTriggeredRef = useRef(false);
 
   useEffect(() => {
     if (!enabled || !command) return;
+    geoTriggeredRef.current = false;
     animRef.current.goalPos.set(...command.position);
     animRef.current.goalTarget.set(...command.target);
     animRef.current.active = true;
@@ -87,6 +91,24 @@ export function AerialCamera({
     if (Math.abs(headingDeg - lastHeadingRef.current) > 1.5) {
       lastHeadingRef.current = headingDeg;
       onHeadingChange(headingDeg);
+    }
+
+    // Smoothly hand off to Neighbourhood Satellite View when zooming out past 350m
+    if (onZoomOutToGeo && !animRef.current.active) {
+      const dist = camera.position.distanceTo(ctrl.target);
+      if (dist > 350 && !geoTriggeredRef.current) {
+        geoTriggeredRef.current = true;
+        const pitchRad = Math.acos(THREE.MathUtils.clamp((camera.position.y - ctrl.target.y) / Math.max(dist, 1), -1, 1));
+        const pitchDeg = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(pitchRad), 0, 60);
+        onZoomOutToGeo({
+          targetX: ctrl.target.x,
+          targetZ: ctrl.target.z,
+          bearingDeg: headingDeg,
+          pitchDeg,
+        });
+      } else if (dist < 320) {
+        geoTriggeredRef.current = false;
+      }
     }
   });
 
