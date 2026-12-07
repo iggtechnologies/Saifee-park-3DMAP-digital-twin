@@ -40,8 +40,17 @@ PowerShell example: `$env:PORT=8080; npm start`.
 
 - **Aerial 3D:** drag to rotate, scroll or the +/- buttons to zoom, right-drag to pan, compass to reset north.
 - **Street Walk:** click the canvas to capture the mouse, WASD to move, Space to jump, Esc to release.
+- In Street Walk, setting a valid source and destination hides the route planner and keeps the blue 3D route visible. Use **Route** to reopen the planner.
 - Search for a place, click a building or a minimap pin for its card, and use **Directions** or **Walk Here**.
 - Some places cannot be routed. Emerald and CGI sit on road fragments that are not connected to the rest of the network in the OSM data, and Fatemi Mohalla is an area label. The search panel groups these separately rather than drawing a wrong route.
+
+## Mobile PWA and camera navigation
+
+Deploy the production build on an HTTPS host (`npm run build`). On Android, open the site in Chrome and choose **Install app** from the browser menu or use the in-app install button when it appears. On iPhone or iPad, open the site in Safari, tap **Share**, then **Add to Home Screen**. The app shell, local map data, 3D model assets, and up to 300 recently used satellite tiles are cached for repeat visits; camera navigation and live satellite tiles still need their device permissions and network access.
+
+Tap **AR Nav** beside **Street Walk**, set the start to your current phone location, choose a destination, and tap **Use GPS** followed by **Start AR Navigation**. Allow rear-camera access when prompted. The overlay shows floating GPS turn guidance and does not draw virtual buildings or claim the route is physically aligned to the road. A secure HTTPS origin is required. iOS compass access is optional and may require accepting the motion/orientation prompt; without a usable heading the app still shows route direction and GPS progress. Exit camera navigation to stop the camera and location tracking. If permission is refused, allow it in browser settings or continue with the normal route panel.
+
+On touch devices, Street Walk uses the on-screen arrow pad to move and the swipe area to look around. Desktop Street Walk continues to use WASD and mouse pointer lock.
 
 ## Using interiors
 

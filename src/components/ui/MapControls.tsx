@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Box,
+  Camera,
   Compass,
   Expand,
   Footprints,
@@ -20,6 +21,7 @@ interface MapControlsProps {
   headingDeg: number;
   layers: LayerVisibility;
   onSetCameraMode: (mode: CameraMode) => void;
+  onStartArNavigation: () => void;
   onResetAerial: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -50,6 +52,7 @@ export function MapControls({
   headingDeg,
   layers,
   onSetCameraMode,
+  onStartArNavigation,
   onResetAerial,
   onZoomIn,
   onZoomOut,
@@ -91,6 +94,15 @@ export function MapControls({
           >
             <Footprints className="w-3.5 h-3.5" />
             <span>Street Walk</span>
+          </button>
+          <button
+            onClick={onStartArNavigation}
+            title="AR Navigation using live camera and GPS"
+            aria-label="AR Navigation"
+            className="px-2.5 md:px-3 py-1.5 rounded-lg text-[11px] md:text-xs font-semibold flex items-center gap-1.5 text-slate-200 hover:text-white hover:bg-indigo-600 transition-colors"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>AR Nav</span>
           </button>
         </div>
 

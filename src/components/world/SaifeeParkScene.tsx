@@ -93,6 +93,8 @@ interface SaifeeParkSceneProps {
   onNearbyLandmarkChange: (landmark: Landmark | null) => void;
   onInteractLandmark: (landmark: Landmark) => void;
   onClearSelection: () => void;
+  touchMove: { x: number; y: number };
+  touchLookRef: { current: { x: number; y: number } };
 }
 
 export function SaifeeParkScene({
@@ -118,6 +120,8 @@ export function SaifeeParkScene({
   onNearbyLandmarkChange,
   onInteractLandmark,
   onClearSelection,
+  touchMove,
+  touchLookRef,
 }: SaifeeParkSceneProps) {
   return (
     <SceneErrorBoundary>
@@ -216,6 +220,8 @@ export function SaifeeParkScene({
           onPlayerMove={onPlayerMove}
           onNearbyLandmarkChange={onNearbyLandmarkChange}
           onInteractLandmark={onInteractLandmark}
+          touchMove={touchMove}
+          touchLookRef={touchLookRef}
         />
       </Canvas>
     </SceneErrorBoundary>

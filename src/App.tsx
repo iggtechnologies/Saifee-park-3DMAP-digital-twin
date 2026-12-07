@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Footprints, Globe, MousePointerClick, Sparkles } from 'lucide-react';
+import { CameraNavigation } from './components/ui/CameraNavigation';
+import { CameraNavigationSetup, type PhoneStartPosition } from './components/ui/CameraNavigationSetup';
+import { MobileStreetWalkControls } from './components/ui/MobileStreetWalkControls';
 import { BUILDINGS } from './data/buildings';
 import { LANDMARKS } from './data/landmarks';
 import type {
@@ -40,6 +43,11 @@ import { InteriorLibrary } from './interior/InteriorLibrary';
 import { UploadDialog } from './interior/UploadDialog';
 import { InteriorViewer } from './interior/InteriorViewer';
 import type { Interior } from './interior/types';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
 
 /**
  * Optional deep-link / test hook: `?cam=px,py,pz,tx,ty,tz` sets the initial aerial camera,
@@ -87,6 +95,11 @@ export function App() {
   const [routeOriginId, setRouteOriginId] = useState<string>('current-position');
   const [routeDestId, setRouteDestId] = useState<string>('');
   const [showDirections, setShowDirections] = useState(false);
+  const [cameraNavigationDestination, setCameraNavigationDestination] = useState<Landmark | null>(null);
+  const [cameraNavigationStart, setCameraNavigationStart] = useState<PhoneStartPosition | null>(null);
+  const [cameraNavigationStream, setCameraNavigationStream] = useState<MediaStream | null>(null);
+  const [cameraSetupOpen, setCameraSetupOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   const [aerialCommand, setAerialCommand] = useState<AerialCameraCommand | null>(
     INITIAL_AERIAL_COMMAND,
@@ -102,6 +115,8 @@ export function App() {
   const [spawnSignal, setSpawnSignal] = useState<number>(1);
   const [spawnHeadingDeg, setSpawnHeadingDeg] = useState(0);
   const [isPointerLocked, setIsPointerLocked] = useState(false);
+  const [touchWalkMove, setTouchWalkMove] = useState({ x: 0, y: 0 });
+  const touchWalkLookRef = useRef({ x: 0, y: 0 });
 
   const [playerPos, setPlayerPos] = useState<[number, number]>([
     DEFAULT_STREET_SPAWN[0],
@@ -124,6 +139,26 @@ export function App() {
   const activeQualityTier =
     qualityPref === 'auto' ? classifyHardware(hardwareSpecs) : qualityPref;
   const quality = QUALITY_PRESETS[activeQualityTier];
+  const isTouchDevice = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+
+  useEffect(() => {
+    const onInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onInstallPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onInstallPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
+    setTouchWalkMove({ x: 0, y: 0 });
+    touchWalkLookRef.current = { x: 0, y: 0 };
+  }, [cameraMode]);
 
   useEffect(() => {
     let active = true;
@@ -249,6 +284,12 @@ export function App() {
     return findShortestRoute(effectiveOriginNodeId, endLm.nearestNodeId);
   }, [routeDestId, effectiveOriginNodeId, activeLandmarks]);
 
+  useEffect(() => {
+    if (cameraMode !== 'first-person' || !activeRoute) return;
+    setShowDirections(false);
+    setLayers((current) => current.routes ? current : { ...current, routes: true });
+  }, [cameraMode, activeRoute]);
+
   const focusPlace = useCallback(
     (id: string) => {
       setSelectedId(id);
@@ -298,6 +339,7 @@ export function App() {
         setSpawnHeadingDeg(lm.walkHeadingDeg ?? 0);
         setSpawnSignal((s) => s + 1);
         setCameraMode('first-person');
+        if (isTouchDevice) setMinimapVisible(false);
         return;
       }
       if (lm && lm.nearestNodeId) {
@@ -307,6 +349,7 @@ export function App() {
           setSpawnHeadingDeg(0);
           setSpawnSignal((s) => s + 1);
           setCameraMode('first-person');
+          if (isTouchDevice) setMinimapVisible(false);
           return;
         }
       }
@@ -319,10 +362,11 @@ export function App() {
           setSpawnHeadingDeg(0);
           setSpawnSignal((s) => s + 1);
           setCameraMode('first-person');
+          if (isTouchDevice) setMinimapVisible(false);
         }
       }
     },
-    [activeLandmarks, osmWorld],
+    [activeLandmarks, osmWorld, isTouchDevice],
   );
 
   const handleNavigateHere = useCallback(
@@ -382,8 +426,9 @@ export function App() {
     if (mode === 'aerial' && document.pointerLockElement) {
       document.exitPointerLock();
     }
+    if (isTouchDevice) setMinimapVisible(mode !== 'first-person');
     setCameraMode(mode);
-  }, []);
+  }, [isTouchDevice]);
 
   const handleResetAerial = useCallback(() => {
     setCameraMode('aerial');
@@ -484,6 +529,8 @@ export function App() {
         spawnHeadingDeg={spawnHeadingDeg}
         spawnSignal={spawnSignal}
         isPointerLocked={isPointerLocked}
+        touchMove={touchWalkMove}
+        touchLookRef={touchWalkLookRef}
         onPointerLockChange={setIsPointerLocked}
         onHeadingChange={setHeadingDeg}
         onPlayerMove={handlePlayerMove}
@@ -509,11 +556,39 @@ export function App() {
         onResetRoute={() => setRouteDestId('')}
       />
 
+      {installPrompt && (
+        <button type="button" onClick={async () => {
+          await installPrompt.prompt();
+          await installPrompt.userChoice;
+          setInstallPrompt(null);
+        }} className="fixed z-40 bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-sky-300/40 bg-slate-900/95 px-4 py-2 text-xs font-semibold text-white shadow-xl safe-area-install">
+          Install Saifee Park 3D
+        </button>
+      )}
+      {cameraNavigationDestination && (
+        cameraNavigationStart && cameraNavigationStream && <CameraNavigation destination={cameraNavigationDestination} startPosition={cameraNavigationStart} initialStream={cameraNavigationStream} onClose={() => { setCameraNavigationDestination(null); setCameraNavigationStart(null); setCameraNavigationStream(null); }} />
+      )}
+      {cameraSetupOpen && (
+        <CameraNavigationSetup
+          landmarks={activeLandmarks}
+          initialDestinationId={routeDestId || selectedId || ''}
+          onClose={() => setCameraSetupOpen(false)}
+          onStart={(destination, start, stream) => {
+            setRouteDestId(destination.id);
+            setCameraNavigationDestination(destination);
+            setCameraNavigationStart(start);
+            setCameraNavigationStream(stream);
+            setCameraSetupOpen(false);
+          }}
+        />
+      )}
+
       <MapControls
         cameraMode={cameraMode}
         headingDeg={headingDeg}
         layers={layers}
         onSetCameraMode={handleSetCameraMode}
+        onStartArNavigation={() => setCameraSetupOpen(true)}
         onResetAerial={handleResetAerial}
         onZoomIn={() => setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })}
         onZoomOut={() => setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })}
@@ -584,6 +659,16 @@ export function App() {
         onSelectLandmark={focusPlace}
       />
 
+      {isTouchDevice && cameraMode === 'first-person' && (
+        <MobileStreetWalkControls
+          onMoveChange={setTouchWalkMove}
+          onLookDelta={(dx, dy) => {
+            touchWalkLookRef.current.x += dx;
+            touchWalkLookRef.current.y += dy;
+          }}
+        />
+      )}
+
       {cameraMode === 'first-person' && isPointerLocked && (
         <>
           <div className="fixed inset-0 pointer-events-none flex items-center justify-center z-20">
@@ -602,7 +687,7 @@ export function App() {
         </>
       )}
 
-      {cameraMode === 'first-person' && !isPointerLocked && (
+      {cameraMode === 'first-person' && !isPointerLocked && !isTouchDevice && (
         <div className="fixed inset-0 z-20 bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4 pointer-events-auto">
           <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-slate-900/95 border border-slate-700/80 rounded-2xl p-5 sm:p-6 shadow-2xl text-center space-y-4">
             <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">

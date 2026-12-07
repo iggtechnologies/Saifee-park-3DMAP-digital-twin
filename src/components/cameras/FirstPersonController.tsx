@@ -23,6 +23,8 @@ interface FirstPersonControllerProps {
   onPlayerMove: (x: number, z: number, headingDeg: number) => void;
   onNearbyLandmarkChange: (landmark: Landmark | null) => void;
   onInteractLandmark: (landmark: Landmark) => void;
+  touchMove: { x: number; y: number };
+  touchLookRef: { current: { x: number; y: number } };
 }
 
 export function FirstPersonController({
@@ -36,6 +38,8 @@ export function FirstPersonController({
   onPlayerMove,
   onNearbyLandmarkChange,
   onInteractLandmark,
+  touchMove,
+  touchLookRef,
 }: FirstPersonControllerProps) {
   const { camera } = useThree();
   const keysRef = useRef<Set<string>>(new Set());
@@ -48,6 +52,7 @@ export function FirstPersonController({
   const rightRef = useRef(new THREE.Vector3());
   const moveDirRef = useRef(new THREE.Vector3());
   const upRef = useRef(new THREE.Vector3(0, 1, 0));
+  const isTouchDevice = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 
   // Set spawn position when entering first-person or teleporting to a starting point
   useEffect(() => {
@@ -98,6 +103,11 @@ export function FirstPersonController({
     if (!enabled) return;
     const dt = Math.min(delta, 0.05);
 
+    camera.rotation.y -= touchLookRef.current.x * 0.004;
+    camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - touchLookRef.current.y * 0.004, -1.35, 1.35);
+    touchLookRef.current.x = 0;
+    touchLookRef.current.y = 0;
+
     // Horizontal movement vectors from camera yaw (reusing refs to avoid per-frame allocations)
     const forward = forwardRef.current;
     camera.getWorldDirection(forward);
@@ -109,11 +119,13 @@ export function FirstPersonController({
     const moveDir = moveDirRef.current.set(0, 0, 0);
     const keys = keysRef.current;
 
-    if (isPointerLocked) {
+    if (isPointerLocked || isTouchDevice) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) moveDir.add(forward);
       if (keys.has('KeyS') || keys.has('ArrowDown')) moveDir.sub(forward);
       if (keys.has('KeyD') || keys.has('ArrowRight')) moveDir.add(right);
       if (keys.has('KeyA') || keys.has('ArrowLeft')) moveDir.sub(right);
+      moveDir.addScaledVector(forward, -touchMove.y);
+      moveDir.addScaledVector(right, touchMove.x);
     }
 
     const isSprinting = keys.has('ShiftLeft') || keys.has('ShiftRight');
@@ -184,9 +196,9 @@ export function FirstPersonController({
   if (!enabled) return null;
 
   return (
-    <PointerLockControls
+    !isTouchDevice ? <PointerLockControls
       onLock={() => onPointerLockChange(true)}
       onUnlock={() => onPointerLockChange(false)}
-    />
+    /> : null
   );
 }
