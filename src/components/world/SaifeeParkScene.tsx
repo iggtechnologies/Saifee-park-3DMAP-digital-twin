@@ -86,6 +86,8 @@ interface SaifeeParkSceneProps {
   spawnSignal: number;
   isPointerLocked: boolean;
   touchWalkRef?: React.MutableRefObject<TouchWalkInput>;
+  gpsTargetRef?: React.MutableRefObject<[number, number] | null>;
+  gpsHeadingRef?: React.MutableRefObject<number | null>;
   onPointerLockChange: (locked: boolean) => void;
   onHeadingChange: (headingDeg: number) => void;
   onPlayerMove: (x: number, z: number, headingDeg: number) => void;
@@ -112,6 +114,8 @@ export function SaifeeParkScene({
   spawnSignal,
   isPointerLocked,
   touchWalkRef,
+  gpsTargetRef,
+  gpsHeadingRef,
   onPointerLockChange,
   onHeadingChange,
   onPlayerMove,
@@ -178,25 +182,25 @@ export function SaifeeParkScene({
           )}
 
           {(osmWorld || osmFailed) && (
-          <HeroLandmarks
-            visible={layers.landmarks}
-            showLabels={layers.landmarks}
-            selectedId={selectedId}
-            cameraMode={cameraMode}
-            saifeeMasjidId={saifeeMasjidId}
-            osmMode={Boolean(osmWorld)}
-            gatePosition={
-              osmWorld?.landmarks.find((landmark) => landmark.category === 'gate')?.position
-            }
-            onSelectLandmark={onFocusPlace}
-          />
+            <HeroLandmarks
+              visible={layers.landmarks}
+              showLabels={layers.landmarks}
+              selectedId={selectedId}
+              cameraMode={cameraMode}
+              saifeeMasjidId={saifeeMasjidId}
+              osmMode={Boolean(osmWorld)}
+              gatePosition={
+                osmWorld?.landmarks.find((landmark) => landmark.category === 'gate')?.position
+              }
+              onSelectLandmark={onFocusPlace}
+            />
           )}
 
           {osmFailed && (
-          <EnvironmentProps
-            showTrees={layers.trees && !osmWorld}
-            showStreetFurniture={layers.streetFurniture}
-          />
+            <EnvironmentProps
+              showTrees={layers.trees && !osmWorld}
+              showStreetFurniture={layers.streetFurniture}
+            />
           )}
         </Suspense>
 
@@ -215,6 +219,8 @@ export function SaifeeParkScene({
           spawnSignal={spawnSignal}
           isPointerLocked={isPointerLocked}
           touchInputRef={touchWalkRef}
+          gpsTargetRef={gpsTargetRef}
+          gpsHeadingRef={gpsHeadingRef}
           onPointerLockChange={onPointerLockChange}
           onPlayerMove={onPlayerMove}
           onNearbyLandmarkChange={onNearbyLandmarkChange}

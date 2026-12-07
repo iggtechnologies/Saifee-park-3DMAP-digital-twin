@@ -25,6 +25,8 @@ interface FirstPersonControllerProps {
   spawnSignal: number;
   isPointerLocked: boolean;
   touchInputRef?: React.MutableRefObject<TouchWalkInput>;
+  gpsTargetRef?: React.MutableRefObject<[number, number] | null>;
+  gpsHeadingRef?: React.MutableRefObject<number | null>;
   onPointerLockChange: (locked: boolean) => void;
   onPlayerMove: (x: number, z: number, headingDeg: number) => void;
   onNearbyLandmarkChange: (landmark: Landmark | null) => void;
@@ -39,6 +41,8 @@ export function FirstPersonController({
   spawnSignal,
   isPointerLocked,
   touchInputRef,
+  gpsTargetRef,
+  gpsHeadingRef,
   onPointerLockChange,
   onPlayerMove,
   onNearbyLandmarkChange,
@@ -194,7 +198,32 @@ export function FirstPersonController({
 
     const nextX = camera.position.x + velocityRef.current.x * dt;
     const nextZ = camera.position.z + velocityRef.current.z * dt;
-    const [resolvedX, resolvedZ] = resolvePlayerCollision(nextX, nextZ);
+    let [resolvedX, resolvedZ] = resolvePlayerCollision(nextX, nextZ);
+
+    // Live GPS tracking override when user is physically walking inside Saifee Park
+    const gpsTarget = gpsTargetRef?.current;
+    if (gpsTarget) {
+      const gpsLerp = 1 - Math.exp(-4.5 * dt);
+      const gx = THREE.MathUtils.lerp(resolvedX, gpsTarget[0], gpsLerp);
+      const gz = THREE.MathUtils.lerp(resolvedZ, gpsTarget[1], gpsLerp);
+      [resolvedX, resolvedZ] = resolvePlayerCollision(gx, gz);
+    }
+
+    // Smooth compass yaw tracking when device orientation is active
+    const gpsHeading = gpsHeadingRef?.current;
+    if (gpsHeading !== null && gpsHeading !== undefined) {
+      const targetYaw = -THREE.MathUtils.degToRad(gpsHeading);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - camera.rotation.y),
+        Math.cos(targetYaw - camera.rotation.y),
+      );
+      camera.rotation.set(
+        camera.rotation.x,
+        camera.rotation.y + diff * (1 - Math.exp(-6 * dt)),
+        camera.rotation.z,
+        'YXZ',
+      );
+    }
 
     // Vertical jump & gravity
     let nextY = camera.position.y;
