@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Saifee Park 3D Digital Twin",
   "short_name": "Saifee Park 3D",
   "description": "Interactive 3D Neighbourhood Digital Twin for Saifee Park & Marol with A* routing, interior viewer, and AR navigation.",
@@ -8,6 +9,7 @@
   "orientation": "any",
   "background_color": "#020617",
   "theme_color": "#0f172a",
+  "prefer_related_applications": false,
   "categories": ["navigation", "maps", "utilities"],
   "icons": [
     {
@@ -20,13 +22,13 @@
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
