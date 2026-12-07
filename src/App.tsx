@@ -77,6 +77,7 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [routeOriginId, setRouteOriginId] = useState<string>('current-position');
   const [routeDestId, setRouteDestId] = useState<string>('');
+  const [directionsOpenSignal, setDirectionsOpenSignal] = useState(0);
 
   const [aerialCommand, setAerialCommand] = useState<AerialCameraCommand | null>(
     INITIAL_AERIAL_COMMAND,
@@ -209,20 +210,19 @@ export function App() {
     return null;
   }, [selectedId, activeLandmarks, osmWorld]);
 
+  const effectiveOriginNodeId = useMemo(() => {
+    if (routeOriginId === 'current-position') return currentRoadNodeId;
+    const startLm = activeLandmarks.find((l) => l.id === routeOriginId);
+    return startLm?.nearestNodeId || currentRoadNodeId;
+  }, [routeOriginId, currentRoadNodeId, activeLandmarks]);
+
   // Compute active route using A* over the real OSM road graph
   const activeRoute = useMemo(() => {
     if (!routeDestId) return null;
     const endLm = activeLandmarks.find((l) => l.id === routeDestId);
-    if (!endLm) return null;
-
-    let startNodeId = currentRoadNodeId;
-    if (routeOriginId !== 'current-position') {
-      const startLm = activeLandmarks.find((l) => l.id === routeOriginId);
-      if (startLm && startLm.nearestNodeId) startNodeId = startLm.nearestNodeId;
-    }
-
-    return findShortestRoute(startNodeId, endLm.nearestNodeId);
-  }, [routeOriginId, routeDestId, currentRoadNodeId, activeLandmarks]);
+    if (!endLm || endLm.routing === 'area-label' || endLm.routing === 'no-road-link') return null;
+    return findShortestRoute(effectiveOriginNodeId, endLm.nearestNodeId);
+  }, [routeDestId, effectiveOriginNodeId, activeLandmarks]);
 
   const focusPlace = useCallback(
     (id: string) => {
@@ -305,13 +305,16 @@ export function App() {
       const lm = activeLandmarks.find((l) => l.id === id);
       if (lm) {
         setRouteDestId(lm.id);
+        setDirectionsOpenSignal((s) => s + 1);
         return;
       }
       const ob = osmWorld?.buildings.find((b) => b.id === id);
-      if (ob && activeLandmarks.length > 0) {
-        let bestLm = activeLandmarks[0];
+      const routablePool = activeLandmarks.filter((cand) => !cand.routing || cand.routing === 'routable');
+      const candidates = routablePool.length > 0 ? routablePool : activeLandmarks;
+      if (ob && candidates.length > 0) {
+        let bestLm = candidates[0];
         let bestDist = Infinity;
-        for (const cand of activeLandmarks) {
+        for (const cand of candidates) {
           const d = Math.hypot(cand.position[0] - ob.center[0], cand.position[2] - ob.center[1]);
           if (d < bestDist) {
             bestDist = d;
@@ -319,6 +322,7 @@ export function App() {
           }
         }
         setRouteDestId(bestLm.id);
+        setDirectionsOpenSignal((s) => s + 1);
       }
     },
     [activeLandmarks, osmWorld],
@@ -471,6 +475,7 @@ export function App() {
         routeOriginId={routeOriginId}
         routeDestId={routeDestId}
         activeRoute={activeRoute}
+        directionsOpenSignal={directionsOpenSignal}
         onSelectPlace={focusPlace}
         onSetRouteOrigin={setRouteOriginId}
         onSetRouteDest={setRouteDestId}
