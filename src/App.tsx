@@ -1,8 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Footprints, Globe, MousePointerClick, Sparkles } from 'lucide-react';
-import type { GeoCameraState, GeoLevel } from './components/geo/GeographicMapView';
-
-const GeographicMapView = lazy(() => import('./components/geo/GeographicMapView'));
 import { BUILDINGS } from './data/buildings';
 import { LANDMARKS } from './data/landmarks';
 import type {
@@ -12,13 +9,7 @@ import type {
 } from './types/map';
 import { loadOsmWorld, type OsmWorldData } from './utils/osmLoader';
 import { setOsmColliders } from './utils/collision';
-import { planBuildingCells } from './utils/buildingPlan';
-import {
-  detectInitialQualityProfile,
-  QUALITY_PRESETS,
-  type QualityMode,
-  type QualityProfile,
-} from './utils/qualityManager';
+import { classifyWorldBuildings } from './utils/buildingPlan';
 import { describeApproximation } from './utils/buildingArchetype';
 import {
   findNearestNodeId,
@@ -119,23 +110,6 @@ export function App() {
   const [minimapVisible, setMinimapVisible] = useState(true);
   const [minimapExpanded, setMinimapExpanded] = useState(false);
 
-  const [geoLevel, setGeoLevel] = useState<GeoLevel>('twin');
-  const [geoCamera, setGeoCamera] = useState<GeoCameraState>({
-    targetX: 0,
-    targetZ: 0,
-    bearingDeg: 0,
-    pitchDeg: 38,
-  });
-  const [geoZoomSignal, setGeoZoomSignal] = useState<{ id: number; delta: number } | null>(null);
-
-  const [qualityMode, setQualityMode] = useState<QualityMode>('auto');
-  const [autoQualityProfile, setAutoQualityProfile] = useState<QualityProfile>(() =>
-    detectInitialQualityProfile(),
-  );
-  const effectiveProfile: QualityProfile =
-    qualityMode === 'auto' ? autoQualityProfile : qualityMode;
-  const qualitySettings = QUALITY_PRESETS[effectiveProfile];
-
   // Load real-world OpenStreetMap GeoJSON on startup
   useEffect(() => {
     let active = true;
@@ -184,7 +158,7 @@ export function App() {
       // Named OSM buildings: show the drawn storeys / archetype instead of the loader's generic text
       const bld = osmWorld?.buildings.find((b) => b.id === lm.id && !b.isSaifeeMasjid);
       if (bld && osmWorld) {
-        const arch = planBuildingCells(osmWorld).info.get(bld.id)?.arch ?? 'apartmentA';
+        const arch = classifyWorldBuildings(osmWorld).info.get(bld.id)?.arch ?? 'apartmentA';
         return {
           id: lm.id,
           name: lm.name,
@@ -213,7 +187,7 @@ export function App() {
         category: 'building',
         zone: 'marol',
         description: describeApproximation(
-          (osmWorld && planBuildingCells(osmWorld).info.get(ob.id)?.arch) || 'apartmentA',
+          (osmWorld && classifyWorldBuildings(osmWorld).info.get(ob.id)?.arch) || 'apartmentA',
           ob.levels,
           ob.osmLevels,
         ),
@@ -252,7 +226,6 @@ export function App() {
 
   const focusPlace = useCallback(
     (id: string) => {
-      setGeoLevel('twin');
       setSelectedId(id);
       const lm = activeLandmarks.find((l) => l.id === id);
       if (lm) {
@@ -381,7 +354,6 @@ export function App() {
   );
 
   const handleSetCameraMode = useCallback((mode: CameraMode) => {
-    if (mode === 'first-person') setGeoLevel('twin');
     if (mode === 'aerial' && document.pointerLockElement) {
       document.exitPointerLock();
     }
@@ -389,30 +361,11 @@ export function App() {
   }, []);
 
   const handleResetAerial = useCallback(() => {
-    setGeoLevel('twin');
     setCameraMode('aerial');
     setAerialCommand({
       id: Date.now(),
       position: [35, 115, 135],
       target: [0, 0, 0],
-    });
-  }, []);
-
-  const handleZoomOutToGeo = useCallback((state: GeoCameraState) => {
-    setGeoCamera(state);
-    setGeoLevel('andheri');
-  }, []);
-
-  const handleZoomInToTwin = useCallback((state: GeoCameraState) => {
-    const rad = (state.bearingDeg * Math.PI) / 180;
-    const dist = 240;
-    const camX = state.targetX - Math.sin(rad) * dist * 0.65;
-    const camZ = state.targetZ + Math.cos(rad) * dist * 0.65;
-    setGeoLevel('twin');
-    setAerialCommand({
-      id: Date.now(),
-      position: [camX, 165, camZ],
-      target: [state.targetX, 0, state.targetZ],
     });
   }, []);
 
@@ -491,54 +444,29 @@ export function App() {
 
   return (
     <div ref={containerRef} className="relative w-screen h-dvh overflow-hidden bg-slate-950">
-      <div className={`absolute inset-0 transition-opacity duration-300 ${geoLevel === 'twin' ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
-        <SaifeeParkScene
-          osmWorld={osmWorld}
-          osmFailed={osmFailed}
-          saifeeMasjidId={saifeeMasjidId}
-          cameraMode={cameraMode}
-          layers={layers}
-          selectedId={selectedId}
-          activeRoute={activeRoute}
-          aerialCommand={aerialCommand}
-          zoomDeltaSignal={zoomDeltaSignal}
-          spawnPosition={spawnPosition}
-          spawnHeadingDeg={spawnHeadingDeg}
-          spawnSignal={spawnSignal}
-          isPointerLocked={isPointerLocked}
-          qualityMode={qualityMode}
-          qualitySettings={qualitySettings}
-          paused={geoLevel !== 'twin'}
-          onQualityProfileChange={setAutoQualityProfile}
-          onZoomOutToGeo={handleZoomOutToGeo}
-          onPointerLockChange={setIsPointerLocked}
-          onHeadingChange={setHeadingDeg}
-          onPlayerMove={handlePlayerMove}
-          onSelectPlace={handleSelectPlace}
-          onFocusPlace={focusPlace}
-          onNearbyLandmarkChange={setNearbyLandmark}
-          onInteractLandmark={handleInteractLandmark}
-          onClearSelection={() => setSelectedId(null)}
-        />
-      </div>
-
-      {geoLevel !== 'twin' && (
-        <Suspense
-          fallback={
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-950 text-slate-300 text-xs">
-              Loading satellite &amp; globe view…
-            </div>
-          }
-        >
-          <GeographicMapView
-            level={geoLevel}
-            initialCamera={geoCamera}
-            zoomSignal={geoZoomSignal}
-            onZoomInToTwin={handleZoomInToTwin}
-            onLevelAutoChange={setGeoLevel}
-          />
-        </Suspense>
-      )}
+      <SaifeeParkScene
+        osmWorld={osmWorld}
+        osmFailed={osmFailed}
+        saifeeMasjidId={saifeeMasjidId}
+        cameraMode={cameraMode}
+        layers={layers}
+        selectedId={selectedId}
+        activeRoute={activeRoute}
+        aerialCommand={aerialCommand}
+        zoomDeltaSignal={zoomDeltaSignal}
+        spawnPosition={spawnPosition}
+        spawnHeadingDeg={spawnHeadingDeg}
+        spawnSignal={spawnSignal}
+        isPointerLocked={isPointerLocked}
+        onPointerLockChange={setIsPointerLocked}
+        onHeadingChange={setHeadingDeg}
+        onPlayerMove={handlePlayerMove}
+        onSelectPlace={handleSelectPlace}
+        onFocusPlace={focusPlace}
+        onNearbyLandmarkChange={setNearbyLandmark}
+        onInteractLandmark={handleInteractLandmark}
+        onClearSelection={() => setSelectedId(null)}
+      />
 
       <SearchAndDirections
         landmarks={activeLandmarks}
@@ -557,32 +485,12 @@ export function App() {
 
       <MapControls
         cameraMode={cameraMode}
-        geoLevel={geoLevel}
-        onSelectGeoLevel={(lvl) => {
-          if (lvl === 'twin') {
-            handleResetAerial();
-          } else {
-            setCameraMode('aerial');
-            setGeoLevel(lvl);
-          }
-        }}
         headingDeg={headingDeg}
         layers={layers}
-        qualityMode={qualityMode}
-        activeQualityProfile={effectiveProfile}
-        onSetQualityMode={setQualityMode}
         onSetCameraMode={handleSetCameraMode}
         onResetAerial={handleResetAerial}
-        onZoomIn={() =>
-          geoLevel === 'twin'
-            ? setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })
-            : setGeoZoomSignal({ id: Date.now(), delta: 1.2 })
-        }
-        onZoomOut={() =>
-          geoLevel === 'twin'
-            ? setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })
-            : setGeoZoomSignal({ id: Date.now(), delta: -1.4 })
-        }
+        onZoomIn={() => setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })}
+        onZoomOut={() => setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })}
         onToggleLayer={handleToggleLayer}
         onToggleFullscreen={handleToggleFullscreen}
         onToggleInteriors={() => setLibraryOpen((v) => !v)}

@@ -1,10 +1,36 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { DomLabel } from './DomLabel';
 import type { CameraMode, Landmark, LayerVisibility, RouteResult } from '../../types/map';
 import type { OsmWorldData } from '../../utils/osmLoader';
+import { BUILDING_CHUNK_SIZE, classifyWorldBuildings } from '../../utils/buildingPlan';
 import { UrbanGround } from './UrbanGround';
-import { ArchetypeBuildings, type LodRadii } from './ArchetypeBuildings';
+import { ArchetypeBuildings } from './ArchetypeBuildings';
+
+const INITIAL_VIEW_RADIUS = 240;
+
+function computeActiveChunks(
+  chunks: Map<string, { centerX: number; centerZ: number }>,
+  vx: number,
+  vz: number,
+  loadRadius: number,
+  prevActive: Set<string>,
+): string[] {
+  const halfDiag = BUILDING_CHUNK_SIZE * 0.72;
+  const enterSq = (loadRadius + halfDiag) * (loadRadius + halfDiag);
+  const exitSq = (loadRadius + 75 + halfDiag) * (loadRadius + 75 + halfDiag);
+  const next: string[] = [];
+  for (const [key, chunk] of chunks) {
+    const dx = chunk.centerX - vx;
+    const dz = chunk.centerZ - vz;
+    const dSq = dx * dx + dz * dz;
+    const thresholdSq = prevActive.has(key) ? exitSq : enterSq;
+    if (dSq <= thresholdSq) next.push(key);
+  }
+  next.sort();
+  return next;
+}
 
 interface OsmNeighborhood3DProps {
   world: OsmWorldData;
@@ -12,9 +38,6 @@ interface OsmNeighborhood3DProps {
   selectedId: string | null;
   cameraMode: CameraMode;
   activeRoute: RouteResult | null;
-  lodRadii?: LodRadii;
-  treeDensity?: number;
-  furnitureDensity?: number;
   onSelectPlace: (id: string) => void;
   onFocusPlace: (id: string) => void;
 }
@@ -25,12 +48,63 @@ export function OsmNeighborhood3D({
   selectedId,
   cameraMode,
   activeRoute,
-  lodRadii,
-  treeDensity = 1,
-  furnitureDensity = 1,
   onSelectPlace,
   onFocusPlace,
 }: OsmNeighborhood3DProps) {
+  const classified = useMemo(() => classifyWorldBuildings(world), [world]);
+  const [viewState, setViewState] = useState<{
+    center: [number, number];
+    radius: number;
+    chunkKeys: string[];
+  }>(() => ({
+    center: [0, 0],
+    radius: INITIAL_VIEW_RADIUS,
+    chunkKeys: computeActiveChunks(classified.chunks, 0, 0, INITIAL_VIEW_RADIUS, new Set()),
+  }));
+
+  const trackerRef = useRef({
+    x: 0,
+    z: 0,
+    radius: INITIAL_VIEW_RADIUS,
+    lastCheck: -1,
+    activeSet: new Set(viewState.chunkKeys),
+  });
+
+  useFrame(({ camera, controls, clock }) => {
+    const now = clock.elapsedTime;
+    const tr = trackerRef.current;
+    if (tr.lastCheck >= 0 && now - tr.lastCheck < 0.2) return;
+    tr.lastCheck = now;
+
+    const ctrl = controls as unknown as { target?: THREE.Vector3 } | null;
+    const vx = cameraMode === 'aerial' && ctrl?.target ? ctrl.target.x : camera.position.x;
+    const vz = cameraMode === 'aerial' && ctrl?.target ? ctrl.target.z : camera.position.z;
+    const dist =
+      cameraMode === 'aerial' && ctrl?.target
+        ? camera.position.distanceTo(ctrl.target)
+        : 0;
+    const radius =
+      cameraMode === 'first-person'
+        ? 155
+        : THREE.MathUtils.clamp(dist * 1.15, 165, 360);
+
+    const moved = Math.hypot(vx - tr.x, vz - tr.z);
+    if (moved < 18 && Math.abs(radius - tr.radius) < 25) return;
+
+    tr.x = vx;
+    tr.z = vz;
+    tr.radius = radius;
+
+    const nextKeys = computeActiveChunks(classified.chunks, vx, vz, radius, tr.activeSet);
+    const sameChunks =
+      nextKeys.length === tr.activeSet.size && nextKeys.every((k) => tr.activeSet.has(k));
+
+    if (!sameChunks || moved >= 35 || Math.abs(radius - viewState.radius) >= 40) {
+      tr.activeSet = new Set(nextKeys);
+      setViewState({ center: [vx, vz], radius, chunkKeys: nextKeys });
+    }
+  });
+
   const routeSegments = useMemo(() => {
     if (!activeRoute || activeRoute.points.length < 2) return [];
     const segs: { midX: number; midZ: number; length: number; angle: number; key: string }[] = [];
@@ -91,17 +165,17 @@ export function OsmNeighborhood3D({
         showRoads={layers.roads}
         showTrees={layers.trees}
         showStreetFurniture={layers.streetFurniture}
-        treeDensity={treeDensity}
-        furnitureDensity={furnitureDensity}
+        viewCenter={viewState.center}
+        viewRadius={viewState.radius}
       />
 
-      {/* OSM footprints rebuilt as archetype buildings (progressive LOD) */}
+      {/* OSM footprints rebuilt as archetype buildings, streamed progressively by camera proximity */}
       {layers.buildings && (
         <ArchetypeBuildings
           world={world}
+          activeChunkKeys={viewState.chunkKeys}
           selectedId={selectedId}
           showHover={cameraMode === 'aerial'}
-          lodRadii={lodRadii}
           onSelectPlace={onSelectPlace}
           onFocusPlace={onFocusPlace}
         />

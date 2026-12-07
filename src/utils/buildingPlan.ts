@@ -1,19 +1,34 @@
-import type { OsmWorldData } from './osmLoader';
+import type { OsmBuilding, OsmWorldData } from './osmLoader';
 import { makeCtx, nearestRoadDist } from './groundCtx';
 import { classifyBuilding, estimateLevels, type Archetype } from './buildingArchetype';
-import {
-  addBuilding,
-  hashId,
-  newMeshes,
-  resetBudgets,
-  type BuildingLod,
-  type BuildingMeshes,
-  type BuildSpec,
-} from './buildingBuilder';
+import { addBuilding, hashId, newMeshes, resetBudgets, type BuildingMeshes } from './buildingBuilder';
+
+export const BUILDING_CHUNK_SIZE = 140;
 
 export interface BuildingInfo {
   arch: Archetype;
   levels: number;
+}
+
+export interface BuildingChunkItem {
+  b: OsmBuilding;
+  idx: number;
+  arch: Archetype;
+  levels: number;
+}
+
+export interface BuildingChunkSpec {
+  key: string;
+  cx: number;
+  cz: number;
+  centerX: number;
+  centerZ: number;
+  items: BuildingChunkItem[];
+}
+
+export interface ClassifiedWorldBuildings {
+  info: Map<string, BuildingInfo>;
+  chunks: Map<string, BuildingChunkSpec>;
 }
 
 export interface BuildingPlan {
@@ -21,31 +36,19 @@ export interface BuildingPlan {
   meshes: BuildingMeshes;
 }
 
-export interface BuildingCell {
-  key: string;
-  cx: number;
-  cz: number;
-  specs: BuildSpec[];
-}
-
-export interface BuildingCellIndex {
-  info: Map<string, BuildingInfo>;
-  cells: BuildingCell[];
-}
-
-let cachedMeta: { world: OsmWorldData; index: BuildingCellIndex } | null = null;
+let cachedClassified: { world: OsmWorldData; data: ClassifiedWorldBuildings } | null = null;
 let cached: { world: OsmWorldData; plan: BuildingPlan } | null = null;
 
 /**
- * Lightweight metadata + spatial cell index (default 110m x 110m cells).
- * Mutates each building's levels/height to the conservative estimate so collision, camera focus,
- * search, and the info card all agree without building any 3D geometry upfront.
+ * Classifies all OSM buildings and partitions them into 140m × 140m spatial chunks
+ * without generating any 3D geometry. Mutates building levels/height so collision,
+ * camera focus, and info cards stay consistent. Cached per world object.
  */
-export function planBuildingCells(world: OsmWorldData, cellSize = 110): BuildingCellIndex {
-  if (cachedMeta && cachedMeta.world === world) return cachedMeta.index;
+export function classifyWorldBuildings(world: OsmWorldData): ClassifiedWorldBuildings {
+  if (cachedClassified && cachedClassified.world === world) return cachedClassified.data;
   const ctx = makeCtx(world);
   const info = new Map<string, BuildingInfo>();
-  const cellMap = new Map<string, BuildingCell>();
+  const chunks = new Map<string, BuildingChunkSpec>();
 
   world.buildings.forEach((b, idx) => {
     if (b.isSaifeeMasjid) return;
@@ -60,44 +63,53 @@ export function planBuildingCells(world: OsmWorldData, cellSize = 110): Building
     b.levels = levels;
     b.height = levels * 3.2;
 
-    const gx = Math.floor(b.center[0] / cellSize);
-    const gz = Math.floor(b.center[1] / cellSize);
-    const key = `${gx}:${gz}`;
-    let cell = cellMap.get(key);
-    if (!cell) {
-      cell = { key, cx: (gx + 0.5) * cellSize, cz: (gz + 0.5) * cellSize, specs: [] };
-      cellMap.set(key, cell);
+    const cx = Math.floor(b.center[0] / BUILDING_CHUNK_SIZE);
+    const cz = Math.floor(b.center[1] / BUILDING_CHUNK_SIZE);
+    const key = `${cx},${cz}`;
+    let chunk = chunks.get(key);
+    if (!chunk) {
+      chunk = {
+        key,
+        cx,
+        cz,
+        centerX: (cx + 0.5) * BUILDING_CHUNK_SIZE,
+        centerZ: (cz + 0.5) * BUILDING_CHUNK_SIZE,
+        items: [],
+      };
+      chunks.set(key, chunk);
     }
-    cell.specs.push({ b, idx, arch, levels });
+    chunk.items.push({ b, idx, arch, levels });
   });
 
-  const index = { info, cells: Array.from(cellMap.values()) };
-  cachedMeta = { world, index };
-  return index;
+  const data = { info, chunks };
+  cachedClassified = { world, data };
+  return data;
 }
 
-/** Builds merged geometry accumulators for a single spatial cell at the requested LOD. */
-export function buildCellMeshes(world: OsmWorldData, cell: BuildingCell, lod: BuildingLod): BuildingMeshes {
+/**
+ * Builds merged 3D meshes for a single spatial chunk of buildings.
+ */
+export function buildBuildingChunkMeshes(world: OsmWorldData, chunk: BuildingChunkSpec): BuildingMeshes {
   const ctx = makeCtx(world);
   const meshes = newMeshes();
-  for (const spec of cell.specs) {
-    addBuilding(meshes, ctx, spec, lod);
+  for (const item of chunk.items) {
+    addBuilding(meshes, ctx, item);
   }
   return meshes;
 }
 
 /**
- * Legacy full-world builder (retained for compatibility if ever needed).
+ * Full-world plan (kept for compatibility; runtime uses chunked building via classifyWorldBuildings).
  */
 export function planBuildings(world: OsmWorldData): BuildingPlan {
   if (cached && cached.world === world) return cached.plan;
-  const { info, cells } = planBuildingCells(world);
+  const { info, chunks } = classifyWorldBuildings(world);
   const ctx = makeCtx(world);
   const meshes = newMeshes();
   resetBudgets();
-  for (const cell of cells) {
-    for (const spec of cell.specs) {
-      addBuilding(meshes, ctx, spec, 'high');
+  for (const chunk of chunks.values()) {
+    for (const item of chunk.items) {
+      addBuilding(meshes, ctx, item);
     }
   }
   const plan = { info, meshes };
