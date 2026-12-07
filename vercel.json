@@ -5,11 +5,17 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|references/|samples/|models/|favicon\\.svg).*)",
+      "source": "/((?!api/|assets/|data/|icons/|references/|samples/|models/|manifest\\.webmanifest|sw\\.js|favicon\\.svg).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
+    },
     {
       "source": "/assets/(.*)",
       "headers": [

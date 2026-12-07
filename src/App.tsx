@@ -35,6 +35,8 @@ import {
 } from './components/ui/LandmarkInfoCard';
 import { MapControls } from './components/ui/MapControls';
 import { Minimap } from './components/ui/Minimap';
+import { PwaStatusBar } from './components/ui/PwaStatusBar';
+import { usePwa } from './pwa/usePwa';
 import { useInteriors } from './interior/useInteriors';
 import { InteriorLibrary } from './interior/InteriorLibrary';
 import { UploadDialog } from './interior/UploadDialog';
@@ -116,6 +118,7 @@ export function App() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [viewing, setViewing] = useState<{ buildingId: string; initialId?: string } | null>(null);
 
+  const pwa = usePwa();
   const [minimapVisible, setMinimapVisible] = useState(true);
   const [minimapExpanded, setMinimapExpanded] = useState(false);
 
@@ -583,6 +586,8 @@ export function App() {
         onToggleExpanded={() => setMinimapExpanded((v) => !v)}
         onSelectLandmark={focusPlace}
       />
+
+      <PwaStatusBar pwa={pwa} />
 
       {cameraMode === 'first-person' && isPointerLocked && (
         <>
