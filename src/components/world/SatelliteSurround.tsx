@@ -82,18 +82,16 @@ function setCachedTexture(url: string, tex: THREE.Texture) {
 
 const SatelliteTile = memo(function SatelliteTile({
   tile,
-  opacity,
+  opacityRef,
 }: {
   tile: TileSpec;
-  opacity: number;
+  opacityRef: React.RefObject<number>;
 }) {
   const [tex, setTex] = useState<THREE.Texture | null>(() => tileTextureCache.get(tile.url) ?? null);
+  const matRef = useRef<THREE.MeshBasicMaterial | null>(null);
 
   useEffect(() => {
-    const existing = tileTextureCache.get(tile.url);
-    if (existing) {
-      return;
-    }
+    if (tileTextureCache.get(tile.url)) return;
 
     let active = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -134,21 +132,29 @@ const SatelliteTile = memo(function SatelliteTile({
     };
   }, [tile.url]);
 
+  useFrame(() => {
+    if (matRef.current) {
+      matRef.current.opacity = opacityRef.current;
+    }
+  });
+
   if (!tex) return null;
 
   return (
     <mesh
-      position={[tile.cx, -0.05, tile.cz]}
+      position={[tile.cx, -0.35, tile.cz]}
       rotation={[-Math.PI / 2, 0, 0]}
       scale={[tile.w, tile.h, 1]}
       geometry={sharedTileGeom}
       renderOrder={-2}
     >
       <meshBasicMaterial
+        ref={matRef}
         map={tex}
         transparent
-        opacity={opacity}
+        opacity={1}
         depthWrite={false}
+        toneMapped={false}
       />
     </mesh>
   );
@@ -158,69 +164,60 @@ interface SatelliteSurroundProps {
   visible: boolean;
   cameraMode: 'aerial' | 'first-person';
   qualityTier: QualityTier;
-  onBlendChange?: (opacity: number) => void;
 }
 
 /**
  * Geo-aligned Esri World Imagery satellite tiles covering Marol & Andheri (~3.5–5.8 km).
- * Uses a persistent texture cache and sits cleanly below UrbanGround (y = -0.18, renderOrder = -2)
- * with zero tile overlap to eliminate z-fighting and prevent disappearing on zoom/pan.
+ * Uses a persistent texture cache, imperative opacity updates (zero React re-renders during zoom),
+ * and generous vertical separation (y = -0.35 vs base y = -0.80) to eliminate mobile z-fighting/blinking.
  */
 export function SatelliteSurround({
   visible,
   cameraMode,
   qualityTier,
-  onBlendChange,
 }: SatelliteSurroundProps) {
   const [activated, setActivated] = useState(false);
-  const [opacity, setOpacity] = useState(0);
-  const stateRef = useRef({ lastCheck: -1, activated: false, opacity: 0 });
+  const [shown, setShown] = useState(false);
+  const opacityRef = useRef(0);
+  const stateRef = useRef({ activated: false, shown: false });
 
-  const radiusTiles = qualityTier === 'low' ? 1 : 2; // 3x3 (~3.5 km) or 5x5 (~5.8 km)
+  const radiusTiles = qualityTier === 'low' ? 1 : 2;
   const tiles = useMemo(() => buildTileGrid(radiusTiles), [radiusTiles]);
 
-  useFrame(({ camera, controls, clock }) => {
-    const now = clock.elapsedTime;
+  useFrame(({ camera, controls }) => {
     const st = stateRef.current;
-    if (st.lastCheck >= 0 && now - st.lastCheck < 0.15) return;
-    st.lastCheck = now;
-
     if (!visible || cameraMode !== 'aerial') {
-      if (st.opacity !== 0) {
-        st.opacity = 0;
-        setOpacity(0);
-        onBlendChange?.(0);
+      opacityRef.current = 0;
+      if (st.shown) {
+        st.shown = false;
+        setShown(false);
       }
       return;
     }
 
     const ctrl = controls as unknown as { target?: THREE.Vector3 } | null;
     const dist = ctrl?.target ? camera.position.distanceTo(ctrl.target) : camera.position.y;
+    const nextOpacity = THREE.MathUtils.clamp((dist - 65) / 110, 0, 1);
+    opacityRef.current = nextOpacity;
 
-    // Smooth fade-in from 65m to 180m so satellite context stays stable during pan/zoom.
-    const nextOpacity = Number(THREE.MathUtils.clamp((dist - 65) / 115, 0, 1).toFixed(2));
-    if (!st.activated && dist >= 75) {
+    if (!st.activated && dist >= 70) {
       st.activated = true;
       setActivated(true);
     }
 
-    if (
-      Math.abs(nextOpacity - st.opacity) >= 0.04 ||
-      (nextOpacity === 0 && st.opacity !== 0) ||
-      (nextOpacity === 1 && st.opacity !== 1)
-    ) {
-      st.opacity = nextOpacity;
-      setOpacity(nextOpacity);
-      onBlendChange?.(nextOpacity);
+    const shouldShow = nextOpacity > 0.02;
+    if (shouldShow !== st.shown) {
+      st.shown = shouldShow;
+      setShown(shouldShow);
     }
   });
 
   if (!activated) return null;
 
   return (
-    <group name="satellite-surround" visible={visible && cameraMode === 'aerial' && opacity > 0.01}>
+    <group name="satellite-surround" visible={visible && cameraMode === 'aerial' && shown}>
       {tiles.map((tile) => (
-        <SatelliteTile key={tile.key} tile={tile} opacity={opacity} />
+        <SatelliteTile key={tile.key} tile={tile} opacityRef={opacityRef} />
       ))}
     </group>
   );

@@ -27,14 +27,14 @@ export interface QualitySettings {
 export const QUALITY_PRESETS: Record<QualityTier, QualitySettings> = {
   low: {
     tier: 'low',
-    dpr: [1, 1],
-    antialias: false,
+    dpr: [1, 1.15],
+    antialias: true,
     shadows: false,
-    initialChunkRadius: 145,
-    minAerialRadius: 115,
-    maxAerialRadius: 220,
-    walkRadius: 105,
-    propDensity: 0.45,
+    initialChunkRadius: 155,
+    minAerialRadius: 125,
+    maxAerialRadius: 240,
+    walkRadius: 115,
+    propDensity: 0.5,
   },
   medium: {
     tier: 'medium',

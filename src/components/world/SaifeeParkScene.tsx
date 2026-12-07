@@ -11,7 +11,7 @@ import type {
 import type { OsmWorldData } from '../../utils/osmLoader';
 import type { QualitySettings } from '../../utils/deviceProfile';
 import { AerialCamera, type AerialCameraCommand } from '../cameras/AerialCamera';
-import { FirstPersonController } from '../cameras/FirstPersonController';
+import { FirstPersonController, type TouchWalkInput } from '../cameras/FirstPersonController';
 import { OsmNeighborhood3D } from './OsmNeighborhood3D';
 import { HeroLandmarks } from './HeroLandmarks';
 import { EnvironmentProps } from './EnvironmentProps';
@@ -85,6 +85,7 @@ interface SaifeeParkSceneProps {
   spawnHeadingDeg: number;
   spawnSignal: number;
   isPointerLocked: boolean;
+  touchWalkRef?: React.MutableRefObject<TouchWalkInput>;
   onPointerLockChange: (locked: boolean) => void;
   onHeadingChange: (headingDeg: number) => void;
   onPlayerMove: (x: number, z: number, headingDeg: number) => void;
@@ -110,6 +111,7 @@ export function SaifeeParkScene({
   spawnHeadingDeg,
   spawnSignal,
   isPointerLocked,
+  touchWalkRef,
   onPointerLockChange,
   onHeadingChange,
   onPlayerMove,
@@ -131,7 +133,7 @@ export function SaifeeParkScene({
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.12,
         }}
-        camera={{ position: [0, 145, 165], fov: 46, near: 0.25, far: 1200 }}
+        camera={{ position: [0, 145, 165], fov: 46, near: 0.8, far: 1200 }}
         onPointerMissed={() => {
           if (cameraMode === 'aerial') onClearSelection();
         }}
@@ -212,6 +214,7 @@ export function SaifeeParkScene({
           spawnHeadingDeg={spawnHeadingDeg}
           spawnSignal={spawnSignal}
           isPointerLocked={isPointerLocked}
+          touchInputRef={touchWalkRef}
           onPointerLockChange={onPointerLockChange}
           onPlayerMove={onPlayerMove}
           onNearbyLandmarkChange={onNearbyLandmarkChange}

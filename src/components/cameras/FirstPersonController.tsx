@@ -12,6 +12,11 @@ const SPRINT_SPEED = 14.5;
 const JUMP_VELOCITY = 5.4;
 const GRAVITY = -16.0;
 
+export interface TouchWalkInput {
+  forward: number; // -1..1
+  strafe: number;  // -1..1
+}
+
 interface FirstPersonControllerProps {
   enabled: boolean;
   landmarks?: Landmark[];
@@ -19,6 +24,7 @@ interface FirstPersonControllerProps {
   spawnHeadingDeg: number;
   spawnSignal: number;
   isPointerLocked: boolean;
+  touchInputRef?: React.MutableRefObject<TouchWalkInput>;
   onPointerLockChange: (locked: boolean) => void;
   onPlayerMove: (x: number, z: number, headingDeg: number) => void;
   onNearbyLandmarkChange: (landmark: Landmark | null) => void;
@@ -32,12 +38,13 @@ export function FirstPersonController({
   spawnHeadingDeg,
   spawnSignal,
   isPointerLocked,
+  touchInputRef,
   onPointerLockChange,
   onPlayerMove,
   onNearbyLandmarkChange,
   onInteractLandmark,
 }: FirstPersonControllerProps) {
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
   const keysRef = useRef<Set<string>>(new Set());
   const velocityRef = useRef(new THREE.Vector3());
   const verticalVelRef = useRef(0);
@@ -94,6 +101,57 @@ export function FirstPersonController({
     };
   }, [enabled, isPointerLocked, onInteractLandmark]);
 
+  // Touch-drag look around for mobile / tablet touchscreens
+  useEffect(() => {
+    if (!enabled) return;
+    const dom = gl.domElement;
+    let activeTouchId: number | null = null;
+    let lastX = 0;
+    let lastY = 0;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      activeTouchId = t.identifier;
+      lastX = t.clientX;
+      lastY = t.clientY;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (activeTouchId === null) return;
+      const t = Array.from(e.touches).find((item) => item.identifier === activeTouchId);
+      if (!t) return;
+      const dx = t.clientX - lastX;
+      const dy = t.clientY - lastY;
+      lastX = t.clientX;
+      lastY = t.clientY;
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y -= dx * 0.0045;
+      camera.rotation.x = THREE.MathUtils.clamp(
+        camera.rotation.x - dy * 0.0045,
+        -Math.PI / 2.4,
+        Math.PI / 2.4,
+      );
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (activeTouchId === null) return;
+      const stillActive = Array.from(e.touches).some((item) => item.identifier === activeTouchId);
+      if (!stillActive) activeTouchId = null;
+    };
+
+    dom.addEventListener('touchstart', onTouchStart, { passive: true });
+    dom.addEventListener('touchmove', onTouchMove, { passive: true });
+    dom.addEventListener('touchend', onTouchEnd, { passive: true });
+    dom.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    return () => {
+      dom.removeEventListener('touchstart', onTouchStart);
+      dom.removeEventListener('touchmove', onTouchMove);
+      dom.removeEventListener('touchend', onTouchEnd);
+      dom.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [enabled, gl, camera]);
+
   useFrame((state, delta) => {
     if (!enabled) return;
     const dt = Math.min(delta, 0.05);
@@ -114,6 +172,12 @@ export function FirstPersonController({
       if (keys.has('KeyS') || keys.has('ArrowDown')) moveDir.sub(forward);
       if (keys.has('KeyD') || keys.has('ArrowRight')) moveDir.add(right);
       if (keys.has('KeyA') || keys.has('ArrowLeft')) moveDir.sub(right);
+    }
+
+    const touch = touchInputRef?.current;
+    if (touch && (touch.forward !== 0 || touch.strafe !== 0)) {
+      moveDir.addScaledVector(forward, touch.forward);
+      moveDir.addScaledVector(right, touch.strafe);
     }
 
     const isSprinting = keys.has('ShiftLeft') || keys.has('ShiftRight');
