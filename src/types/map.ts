@@ -108,6 +108,7 @@ export interface ZoneLabel {
 
 export interface LayerVisibility {
   ground: boolean;
+  satellite: boolean;
   buildings: boolean;
   roads: boolean;
   landmarks: boolean;

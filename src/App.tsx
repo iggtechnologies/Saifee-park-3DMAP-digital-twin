@@ -73,6 +73,7 @@ export function App() {
   const [cameraMode, setCameraMode] = useState<CameraMode>('aerial');
   const [layers, setLayers] = useState<LayerVisibility>({
     ground: INITIAL_GROUND_VISIBLE,
+    satellite: true,
     buildings: true,
     roads: true,
     landmarks: true,

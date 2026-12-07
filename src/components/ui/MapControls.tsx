@@ -35,6 +35,7 @@ interface MapControlsProps {
 
 const LAYER_LABELS: { key: keyof LayerVisibility; label: string }[] = [
   { key: 'ground', label: 'Ground, Kerbs & Compounds' },
+  { key: 'satellite', label: 'Satellite Surround (Zoom Out)' },
   { key: 'buildings', label: 'Buildings' },
   { key: 'roads', label: 'Roads & Sidewalks' },
   { key: 'landmarks', label: 'Landmarks & Labels' },

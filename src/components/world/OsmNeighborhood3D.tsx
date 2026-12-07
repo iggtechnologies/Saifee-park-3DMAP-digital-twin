@@ -8,6 +8,7 @@ import { BUILDING_CHUNK_SIZE, classifyWorldBuildings } from '../../utils/buildin
 import type { QualitySettings } from '../../utils/deviceProfile';
 import { UrbanGround } from './UrbanGround';
 import { ArchetypeBuildings } from './ArchetypeBuildings';
+import { SatelliteSurround } from './SatelliteSurround';
 
 function computeActiveChunks(
   chunks: Map<string, { centerX: number; centerZ: number }>,
@@ -53,6 +54,7 @@ export function OsmNeighborhood3D({
   onFocusPlace,
 }: OsmNeighborhood3DProps) {
   const classified = useMemo(() => classifyWorldBuildings(world), [world]);
+  const [satBlend, setSatBlend] = useState(0);
   const [viewState, setViewState] = useState<{
     center: [number, number];
     radius: number;
@@ -164,6 +166,14 @@ export function OsmNeighborhood3D({
 
   return (
     <group name="osm-real-world">
+      {/* Satellite imagery of Marol & Andheri that fades in as the user zooms out */}
+      <SatelliteSurround
+        visible={layers.satellite}
+        cameraMode={cameraMode}
+        qualityTier={quality.tier}
+        onBlendChange={setSatBlend}
+      />
+
       {/* Procedural urban ground: terrain, asphalt, kerbs, footpaths, compounds, walls, trees (from OSM) */}
       <UrbanGround
         world={world}
@@ -174,6 +184,7 @@ export function OsmNeighborhood3D({
         viewCenter={viewState.center}
         viewRadius={viewState.radius}
         propDensity={quality.propDensity}
+        baseOpacity={layers.satellite ? 1 - satBlend * 0.92 : 1}
       />
 
       {/* OSM footprints rebuilt as archetype buildings, streamed progressively by camera proximity */}

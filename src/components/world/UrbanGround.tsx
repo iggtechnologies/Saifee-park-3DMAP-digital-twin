@@ -20,6 +20,7 @@ interface Props {
   viewCenter: [number, number];
   viewRadius: number;
   propDensity?: number;
+  baseOpacity?: number;
 }
 
 function Layer({ acc, material, shadow = false, order }: { acc: MeshAcc; material: THREE.Material; shadow?: boolean; order: number }) {
@@ -33,7 +34,7 @@ function keepProp(idx: number, propDensity: number): boolean {
   return propDensity >= 0.99 || ((idx * 2654435761) % 100) / 100 < propDensity;
 }
 
-export function UrbanGround({ world, showGround, showRoads, showTrees, showStreetFurniture, viewCenter, viewRadius, propDensity = 1 }: Props) {
+export function UrbanGround({ world, showGround, showRoads, showTrees, showStreetFurniture, viewCenter, viewRadius, propDensity = 1, baseOpacity = 1 }: Props) {
   const geoms = useMemo(() => {
     const ctx = makeCtx(world);
     return { roads: buildRoads(ctx), comp: buildCompounds(ctx), trees: scatterTrees(ctx), props: scatterStreetProps(ctx) };
@@ -60,7 +61,8 @@ export function UrbanGround({ world, showGround, showRoads, showTrees, showStree
     const std = (p: THREE.MeshStandardMaterialParameters, units: number) =>
       new THREE.MeshStandardMaterial({ ...p, polygonOffset: true, polygonOffsetFactor: -units, polygonOffsetUnits: -units });
     return {
-      base: new THREE.MeshStandardMaterial({ map: t.soil, color: '#e6dcc8', roughness: 1 }),
+      base: new THREE.MeshStandardMaterial({ map: t.soil, color: '#e6dcc8', roughness: 1, transparent: true }),
+      soilMap: t.soil,
       residential: std({ map: t.soil, color: '#d2c7b0', roughness: 1 }, 1),
       grass: std({ map: t.grass, color: '#a9c27f', roughness: 1 }, 2),
       soil: std({ map: t.concrete, color: '#d9d1c2', roughness: 0.95 }, 3),
@@ -73,15 +75,26 @@ export function UrbanGround({ world, showGround, showRoads, showTrees, showStree
     };
   }, []);
 
-  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
+  useEffect(() => () => {
+    mats.base.dispose();
+    mats.residential.dispose();
+    mats.grass.dispose();
+    mats.soil.dispose();
+    mats.asphalt.dispose();
+    mats.marking.dispose();
+    mats.walk.dispose();
+    mats.path.dispose();
+    mats.wall.dispose();
+    mats.gate.dispose();
+  }, [mats]);
 
   return (
     <group name="urban-ground">
       {showGround && (
         <group name="ground-surfaces">
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 0]} receiveShadow>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 0]} receiveShadow visible={baseOpacity > 0.02}>
             <planeGeometry args={[3600, 3600]} />
-            <primitive object={mats.base} attach="material" />
+            <meshStandardMaterial map={mats.soilMap} color="#e6dcc8" roughness={1} transparent opacity={baseOpacity} />
           </mesh>
           <Layer acc={geoms.comp.residential} material={mats.residential} order={1} />
           <Layer acc={geoms.comp.grass} material={mats.grass} order={2} shadow />

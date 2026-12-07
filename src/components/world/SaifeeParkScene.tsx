@@ -138,7 +138,7 @@ export function SaifeeParkScene({
         className="w-full h-full block"
       >
         <color attach="background" args={['#d8e8f8']} />
-        <fog attach="fog" args={['#e2ecf5', 320, 860]} />
+        <fog attach="fog" args={['#e2ecf5', 420, 1400]} />
 
         <Sky sunPosition={[180, 95, 130]} turbidity={4.5} rayleigh={0.9} mieCoefficient={0.005} />
 
