@@ -138,7 +138,7 @@ const SatelliteTile = memo(function SatelliteTile({
 
   return (
     <mesh
-      position={[tile.cx, -0.18, tile.cz]}
+      position={[tile.cx, -0.05, tile.cz]}
       rotation={[-Math.PI / 2, 0, 0]}
       scale={[tile.w, tile.h, 1]}
       geometry={sharedTileGeom}

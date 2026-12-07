@@ -20,7 +20,6 @@ interface Props {
   viewCenter: [number, number];
   viewRadius: number;
   propDensity?: number;
-  baseOpacity?: number;
 }
 
 function Layer({ acc, material, shadow = false, order }: { acc: MeshAcc; material: THREE.Material; shadow?: boolean; order: number }) {
@@ -34,7 +33,7 @@ function keepProp(idx: number, propDensity: number): boolean {
   return propDensity >= 0.99 || ((idx * 2654435761) % 100) / 100 < propDensity;
 }
 
-export function UrbanGround({ world, showGround, showRoads, showTrees, showStreetFurniture, viewCenter, viewRadius, propDensity = 1, baseOpacity = 1 }: Props) {
+export function UrbanGround({ world, showGround, showRoads, showTrees, showStreetFurniture, viewCenter, viewRadius, propDensity = 1 }: Props) {
   const geoms = useMemo(() => {
     const ctx = makeCtx(world);
     return { roads: buildRoads(ctx), comp: buildCompounds(ctx), trees: scatterTrees(ctx), props: scatterStreetProps(ctx) };
@@ -94,19 +93,16 @@ export function UrbanGround({ world, showGround, showRoads, showTrees, showStree
         <group name="ground-surfaces">
           <mesh
             rotation={[-Math.PI / 2, 0, 0]}
-            position={[0, -0.08, 0]}
+            position={[0, -0.09, 0]}
             receiveShadow
-            renderOrder={-1}
-            visible={baseOpacity > 0.02}
+            renderOrder={-3}
           >
             <planeGeometry args={[3600, 3600]} />
             <meshStandardMaterial
               map={mats.soilMap}
               color="#e6dcc8"
               roughness={1}
-              transparent={baseOpacity < 0.99}
-              opacity={baseOpacity}
-              depthWrite={baseOpacity >= 0.99}
+              depthWrite={false}
             />
           </mesh>
           <Layer acc={geoms.comp.residential} material={mats.residential} order={1} />

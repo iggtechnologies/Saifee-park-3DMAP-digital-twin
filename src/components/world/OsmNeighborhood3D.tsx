@@ -54,7 +54,6 @@ export function OsmNeighborhood3D({
   onFocusPlace,
 }: OsmNeighborhood3DProps) {
   const classified = useMemo(() => classifyWorldBuildings(world), [world]);
-  const [satBlend, setSatBlend] = useState(0);
   const [viewState, setViewState] = useState<{
     center: [number, number];
     radius: number;
@@ -171,7 +170,6 @@ export function OsmNeighborhood3D({
         visible={layers.satellite}
         cameraMode={cameraMode}
         qualityTier={quality.tier}
-        onBlendChange={setSatBlend}
       />
 
       {/* Procedural urban ground: terrain, asphalt, kerbs, footpaths, compounds, walls, trees (from OSM) */}
@@ -184,7 +182,6 @@ export function OsmNeighborhood3D({
         viewCenter={viewState.center}
         viewRadius={viewState.radius}
         propDensity={quality.propDensity}
-        baseOpacity={layers.satellite ? 1 - satBlend * 0.92 : 1}
       />
 
       {/* OSM footprints rebuilt as archetype buildings, streamed progressively by camera proximity */}
