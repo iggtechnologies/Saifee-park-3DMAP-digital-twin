@@ -19,6 +19,7 @@ interface Props {
   showStreetFurniture: boolean;
   viewCenter: [number, number];
   viewRadius: number;
+  propDensity?: number;
 }
 
 function Layer({ acc, material, shadow = false, order }: { acc: MeshAcc; material: THREE.Material; shadow?: boolean; order: number }) {
@@ -28,7 +29,11 @@ function Layer({ acc, material, shadow = false, order }: { acc: MeshAcc; materia
   return <mesh geometry={geom} material={material} receiveShadow={shadow} castShadow={shadow} renderOrder={order} />;
 }
 
-export function UrbanGround({ world, showGround, showRoads, showTrees, showStreetFurniture, viewCenter, viewRadius }: Props) {
+function keepProp(idx: number, propDensity: number): boolean {
+  return propDensity >= 0.99 || ((idx * 2654435761) % 100) / 100 < propDensity;
+}
+
+export function UrbanGround({ world, showGround, showRoads, showTrees, showStreetFurniture, viewCenter, viewRadius, propDensity = 1 }: Props) {
   const geoms = useMemo(() => {
     const ctx = makeCtx(world);
     return { roads: buildRoads(ctx), comp: buildCompounds(ctx), trees: scatterTrees(ctx), props: scatterStreetProps(ctx) };
@@ -38,16 +43,16 @@ export function UrbanGround({ world, showGround, showRoads, showTrees, showStree
   const maxDistSq = (viewRadius + 50) * (viewRadius + 50);
 
   const visibleTrees = useMemo(
-    () => geoms.trees.filter((t) => (t.x - vx) * (t.x - vx) + (t.z - vz) * (t.z - vz) <= maxDistSq),
-    [geoms.trees, vx, vz, maxDistSq],
+    () => geoms.trees.filter((t, i) => keepProp(i, propDensity) && (t.x - vx) * (t.x - vx) + (t.z - vz) * (t.z - vz) <= maxDistSq),
+    [geoms.trees, vx, vz, maxDistSq, propDensity],
   );
   const visibleLights = useMemo(
-    () => geoms.props.lights.filter((l) => (l.x - vx) * (l.x - vx) + (l.z - vz) * (l.z - vz) <= maxDistSq),
-    [geoms.props.lights, vx, vz, maxDistSq],
+    () => geoms.props.lights.filter((l, i) => keepProp(i, propDensity) && (l.x - vx) * (l.x - vx) + (l.z - vz) * (l.z - vz) <= maxDistSq),
+    [geoms.props.lights, vx, vz, maxDistSq, propDensity],
   );
   const visibleCars = useMemo(
-    () => geoms.props.cars.filter((c) => (c.x - vx) * (c.x - vx) + (c.z - vz) * (c.z - vz) <= maxDistSq),
-    [geoms.props.cars, vx, vz, maxDistSq],
+    () => geoms.props.cars.filter((c, i) => keepProp(i, propDensity) && (c.x - vx) * (c.x - vx) + (c.z - vz) * (c.z - vz) <= maxDistSq),
+    [geoms.props.cars, vx, vz, maxDistSq, propDensity],
   );
 
   const mats = useMemo(() => {

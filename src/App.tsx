@@ -10,6 +10,14 @@ import type {
 import { loadOsmWorld, type OsmWorldData } from './utils/osmLoader';
 import { setOsmColliders } from './utils/collision';
 import { classifyWorldBuildings } from './utils/buildingPlan';
+import {
+  classifyHardware,
+  detectBrowserSpecs,
+  fetchHostSpecs,
+  QUALITY_PRESETS,
+  type HardwareSpecs,
+  type QualityPreference,
+} from './utils/deviceProfile';
 import { describeApproximation } from './utils/buildingArchetype';
 import {
   findNearestNodeId,
@@ -109,6 +117,22 @@ export function App() {
 
   const [minimapVisible, setMinimapVisible] = useState(true);
   const [minimapExpanded, setMinimapExpanded] = useState(false);
+
+  const [hardwareSpecs, setHardwareSpecs] = useState<HardwareSpecs>(() => detectBrowserSpecs());
+  const [qualityPref, setQualityPref] = useState<QualityPreference>('auto');
+  const activeQualityTier =
+    qualityPref === 'auto' ? classifyHardware(hardwareSpecs) : qualityPref;
+  const quality = QUALITY_PRESETS[activeQualityTier];
+
+  useEffect(() => {
+    let active = true;
+    fetchHostSpecs(detectBrowserSpecs()).then((merged) => {
+      if (active && merged) setHardwareSpecs(merged);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Load real-world OpenStreetMap GeoJSON on startup
   useEffect(() => {
@@ -452,6 +476,7 @@ export function App() {
         layers={layers}
         selectedId={selectedId}
         activeRoute={activeRoute}
+        quality={quality}
         aerialCommand={aerialCommand}
         zoomDeltaSignal={zoomDeltaSignal}
         spawnPosition={spawnPosition}
@@ -495,6 +520,10 @@ export function App() {
         onToggleFullscreen={handleToggleFullscreen}
         onToggleInteriors={() => setLibraryOpen((v) => !v)}
         interiorsOpen={libraryOpen}
+        qualityPref={qualityPref}
+        activeQualityTier={activeQualityTier}
+        hardwareSpecs={hardwareSpecs}
+        onChangeQualityPref={setQualityPref}
       />
 
       {libraryOpen && (

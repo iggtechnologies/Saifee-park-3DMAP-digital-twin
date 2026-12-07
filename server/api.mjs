@@ -10,6 +10,7 @@
 //   DELETE /api/interiors/:id
 
 import { statSync } from 'node:fs';
+import os from 'node:os';
 import { extname } from 'node:path';
 import { usdzSupport } from './lib/convert.mjs';
 import { MIME, cleanName, cleanRooms, fail, readJson, send } from './lib/http.mjs';
@@ -56,6 +57,16 @@ export function createApi(store) {
       const [, resource, id, sub, file] = parts;
       if (resource === 'health' && m === 'GET') {
         send(res, 200, { ok: true, version: 1, usdz: usdzSupport(), interiors: store.list().length });
+      } else if (resource === 'system-specs' && m === 'GET') {
+        const cpus = os.cpus();
+        send(res, 200, {
+          platform: os.platform(),
+          arch: os.arch(),
+          cpuCount: cpus.length,
+          cpuModel: cpus[0]?.model?.trim() || 'Unknown CPU',
+          totalMemGb: Number((os.totalmem() / 1024 ** 3).toFixed(1)),
+          freeMemGb: Number((os.freemem() / 1024 ** 3).toFixed(1)),
+        });
       } else if (resource === 'uploads' && m === 'POST') {
         await handleUpload(store, req, res, url);
       } else if (resource === 'interiors' && !id && m === 'GET') {

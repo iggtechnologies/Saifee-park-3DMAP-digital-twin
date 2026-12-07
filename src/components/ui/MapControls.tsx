@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import {
   Box,
   Compass,
@@ -13,18 +13,12 @@ import {
   X,
 } from 'lucide-react';
 import type { CameraMode, LayerVisibility } from '../../types/map';
-import type { QualityMode, QualityProfile } from '../../utils/qualityManager';
-import type { GeoLevel } from '../geo/GeographicMapView';
+import type { HardwareSpecs, QualityPreference, QualityTier } from '../../utils/deviceProfile';
 
 interface MapControlsProps {
   cameraMode: CameraMode;
-  geoLevel?: GeoLevel;
-  onSelectGeoLevel?: (level: GeoLevel) => void;
   headingDeg: number;
   layers: LayerVisibility;
-  qualityMode?: QualityMode;
-  activeQualityProfile?: QualityProfile;
-  onSetQualityMode?: (mode: QualityMode) => void;
   onSetCameraMode: (mode: CameraMode) => void;
   onResetAerial: () => void;
   onZoomIn: () => void;
@@ -33,6 +27,10 @@ interface MapControlsProps {
   onToggleFullscreen: () => void;
   onToggleInteriors?: () => void;
   interiorsOpen?: boolean;
+  qualityPref: QualityPreference;
+  activeQualityTier: QualityTier;
+  hardwareSpecs: HardwareSpecs;
+  onChangeQualityPref: (pref: QualityPreference) => void;
 }
 
 const LAYER_LABELS: { key: keyof LayerVisibility; label: string }[] = [
@@ -48,13 +46,8 @@ const LAYER_LABELS: { key: keyof LayerVisibility; label: string }[] = [
 
 export function MapControls({
   cameraMode,
-  geoLevel = 'twin',
-  onSelectGeoLevel,
   headingDeg,
   layers,
-  qualityMode = 'auto',
-  activeQualityProfile = 'balanced',
-  onSetQualityMode,
   onSetCameraMode,
   onResetAerial,
   onZoomIn,
@@ -63,6 +56,10 @@ export function MapControls({
   onToggleFullscreen,
   onToggleInteriors,
   interiorsOpen,
+  qualityPref,
+  activeQualityTier,
+  hardwareSpecs,
+  onChangeQualityPref,
 }: MapControlsProps) {
   const [showLayers, setShowLayers] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -169,64 +166,34 @@ export function MapControls({
               </label>
             ))}
           </div>
-          {onSetQualityMode && (
-            <div className="mt-3 pt-2.5 border-t border-slate-800 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Graphics Quality
-                </span>
-                <span className="text-[10px] text-sky-300 capitalize">
-                  {qualityMode === 'auto' ? `Auto (${activeQualityProfile})` : activeQualityProfile}
-                </span>
-              </div>
-              <div className="grid grid-cols-4 gap-1">
-                {(['auto', 'low', 'balanced', 'high'] as QualityMode[]).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => onSetQualityMode(m)}
-                    className={`py-1 rounded-lg text-[10px] font-semibold capitalize transition-colors ${
-                      qualityMode === m
-                        ? 'bg-sky-600 text-white'
-                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
 
-      {/* Geographic Scale Switcher (3D Twin -> Andheri -> Mumbai -> Earth) */}
-      {cameraMode === 'aerial' && onSelectGeoLevel && (
-        <div
-          className="fixed top-[152px] right-2.5 md:top-auto md:bottom-4 md:left-1/2 md:-translate-x-1/2 md:right-auto z-20 bg-slate-900/90 backdrop-blur-md border border-slate-700/70 rounded-xl p-1 shadow-xl flex items-center gap-0.5"
-          data-testid="geo-level-switcher"
-        >
-          {(
-            [
-              ['twin', '3D Twin'],
-              ['andheri', 'Andheri'],
-              ['mumbai', 'Mumbai'],
-              ['earth', 'Earth'],
-            ] as [GeoLevel, string][]
-          ).map(([lvl, label]) => (
-            <button
-              key={lvl}
-              type="button"
-              onClick={() => onSelectGeoLevel(lvl)}
-              className={`px-2 md:px-2.5 py-1 rounded-lg text-[10px] md:text-[11px] font-semibold transition-colors ${
-                geoLevel === lvl
-                  ? 'bg-sky-600 text-white shadow'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-800'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          <div className="mt-3 pt-2.5 border-t border-slate-800 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+              <span>Performance</span>
+              <span className="text-sky-400">{activeQualityTier}</span>
+            </div>
+            <p className="text-[10px] text-slate-400">
+              {hardwareSpecs.cpuCores} cores
+              {hardwareSpecs.ramGb ? ` · ${hardwareSpecs.ramGb} GB RAM` : ''}
+              {hardwareSpecs.source === 'node-os+browser' ? ' (Node os)' : ''}
+            </p>
+            <div className="grid grid-cols-4 gap-1">
+              {(['auto', 'low', 'medium', 'high'] as QualityPreference[]).map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => onChangeQualityPref(opt)}
+                  className={`py-1 rounded-md text-[10px] font-semibold capitalize transition-colors ${
+                    qualityPref === opt
+                      ? 'bg-sky-600 text-white'
+                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                  }`}
+                >
+                  {opt === 'medium' ? 'Med' : opt}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 

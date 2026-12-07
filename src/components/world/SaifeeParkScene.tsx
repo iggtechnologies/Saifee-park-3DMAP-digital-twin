@@ -1,5 +1,5 @@
-import { Component, Suspense, lazy, useRef, type ReactNode } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Component, Suspense, lazy, type ReactNode } from 'react';
+import { Canvas } from '@react-three/fiber';
 import { Sky, useProgress } from '@react-three/drei';
 import * as THREE from 'three';
 import type {
@@ -9,8 +9,7 @@ import type {
   RouteResult,
 } from '../../types/map';
 import type { OsmWorldData } from '../../utils/osmLoader';
-import type { QualityMode, QualityProfile, QualitySettings } from '../../utils/qualityManager';
-import { QUALITY_PRESETS } from '../../utils/qualityManager';
+import type { QualitySettings } from '../../utils/deviceProfile';
 import { AerialCamera, type AerialCameraCommand } from '../cameras/AerialCamera';
 import { FirstPersonController } from '../cameras/FirstPersonController';
 import { OsmNeighborhood3D } from './OsmNeighborhood3D';
@@ -70,87 +69,6 @@ function LoaderOverlay() {
   );
 }
 
-function FpsQualityMonitor({
-  mode,
-  activeProfile,
-  onProfileChange,
-}: {
-  mode: QualityMode;
-  activeProfile: QualityProfile;
-  onProfileChange: (next: QualityProfile) => void;
-}) {
-  const stateRef = useRef({
-    frames: 0,
-    elapsed: 0,
-    lowStreak: 0,
-    highStreak: 0,
-    cooldownUntil: 0,
-    ceiling: 'high' as QualityProfile,
-  });
-
-  useFrame((state, delta) => {
-    const s = stateRef.current;
-    s.frames += 1;
-    s.elapsed += delta;
-    if (s.elapsed < 1.0) return;
-
-    const fps = s.frames / s.elapsed;
-    const avgFrameMs = (s.elapsed / s.frames) * 1000;
-    s.frames = 0;
-    s.elapsed = 0;
-
-    const w = window as unknown as { __SAIFEE_PERF__?: Record<string, unknown> };
-    if (!w.__SAIFEE_PERF__) w.__SAIFEE_PERF__ = {};
-    w.__SAIFEE_PERF__.fps = Math.round(fps);
-    w.__SAIFEE_PERF__.frameMs = Number(avgFrameMs.toFixed(1));
-    w.__SAIFEE_PERF__.qualityProfile = activeProfile;
-
-    if (mode !== 'auto') {
-      s.lowStreak = 0;
-      s.highStreak = 0;
-      return;
-    }
-
-    const now = state.clock.elapsedTime;
-    if (now < s.cooldownUntil) return;
-
-    if (fps < 26) {
-      s.lowStreak += 1;
-      s.highStreak = 0;
-      if (s.lowStreak >= 4) {
-        s.lowStreak = 0;
-        if (activeProfile === 'high') {
-          s.ceiling = 'balanced';
-          s.cooldownUntil = now + 12;
-          onProfileChange('balanced');
-        } else if (activeProfile === 'balanced') {
-          s.ceiling = 'low';
-          s.cooldownUntil = now + 12;
-          onProfileChange('low');
-        }
-      }
-    } else if (fps >= 52) {
-      s.highStreak += 1;
-      s.lowStreak = 0;
-      if (s.highStreak >= 8) {
-        s.highStreak = 0;
-        if (activeProfile === 'low' && s.ceiling !== 'low') {
-          s.cooldownUntil = now + 15;
-          onProfileChange('balanced');
-        } else if (activeProfile === 'balanced' && s.ceiling === 'high') {
-          s.cooldownUntil = now + 15;
-          onProfileChange('high');
-        }
-      }
-    } else {
-      s.lowStreak = Math.max(0, s.lowStreak - 1);
-      s.highStreak = 0;
-    }
-  });
-
-  return null;
-}
-
 interface SaifeeParkSceneProps {
   osmWorld: OsmWorldData | null;
   /** True only when the OSM GeoJSON failed to load; then the legacy GLB scene is the fallback. */
@@ -160,17 +78,13 @@ interface SaifeeParkSceneProps {
   layers: LayerVisibility;
   selectedId: string | null;
   activeRoute: RouteResult | null;
+  quality: QualitySettings;
   aerialCommand: AerialCameraCommand | null;
   zoomDeltaSignal: { id: number; factor: number } | null;
   spawnPosition: [number, number, number];
   spawnHeadingDeg: number;
   spawnSignal: number;
   isPointerLocked: boolean;
-  qualityMode?: QualityMode;
-  qualitySettings?: QualitySettings;
-  paused?: boolean;
-  onQualityProfileChange?: (profile: QualityProfile) => void;
-  onZoomOutToGeo?: (state: { targetX: number; targetZ: number; bearingDeg: number; pitchDeg: number }) => void;
   onPointerLockChange: (locked: boolean) => void;
   onHeadingChange: (headingDeg: number) => void;
   onPlayerMove: (x: number, z: number, headingDeg: number) => void;
@@ -189,17 +103,13 @@ export function SaifeeParkScene({
   layers,
   selectedId,
   activeRoute,
+  quality,
   aerialCommand,
   zoomDeltaSignal,
   spawnPosition,
   spawnHeadingDeg,
   spawnSignal,
   isPointerLocked,
-  qualityMode = 'auto',
-  qualitySettings = QUALITY_PRESETS.balanced,
-  paused = false,
-  onQualityProfileChange,
-  onZoomOutToGeo,
   onPointerLockChange,
   onHeadingChange,
   onPlayerMove,
@@ -213,11 +123,11 @@ export function SaifeeParkScene({
     <SceneErrorBoundary>
       <LoaderOverlay />
       <Canvas
-        dpr={qualitySettings.dpr}
-        shadows={qualitySettings.shadows}
-        frameloop={paused ? 'demand' : 'always'}
+        dpr={quality.dpr}
+        shadows={quality.shadows}
         gl={{
-          antialias: qualitySettings.profile !== 'low',
+          antialias: quality.antialias,
+          powerPreference: quality.tier === 'low' ? 'low-power' : 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.12,
         }}
@@ -250,9 +160,7 @@ export function SaifeeParkScene({
               selectedId={selectedId}
               cameraMode={cameraMode}
               activeRoute={activeRoute}
-              lodRadii={qualitySettings.lodRadii}
-              treeDensity={qualitySettings.treeDensity}
-              furnitureDensity={qualitySettings.furnitureDensity}
+              quality={quality}
               onSelectPlace={onSelectPlace}
               onFocusPlace={onFocusPlace}
             />
@@ -291,11 +199,10 @@ export function SaifeeParkScene({
         </Suspense>
 
         <AerialCamera
-          enabled={cameraMode === 'aerial' && !paused}
+          enabled={cameraMode === 'aerial'}
           command={aerialCommand}
           zoomDeltaSignal={zoomDeltaSignal}
           onHeadingChange={onHeadingChange}
-          onZoomOutToGeo={onZoomOutToGeo}
         />
 
         <FirstPersonController
@@ -310,13 +217,6 @@ export function SaifeeParkScene({
           onNearbyLandmarkChange={onNearbyLandmarkChange}
           onInteractLandmark={onInteractLandmark}
         />
-        {onQualityProfileChange && (
-          <FpsQualityMonitor
-            mode={qualityMode}
-            activeProfile={qualitySettings.profile}
-            onProfileChange={onQualityProfileChange}
-          />
-        )}
       </Canvas>
     </SceneErrorBoundary>
   );

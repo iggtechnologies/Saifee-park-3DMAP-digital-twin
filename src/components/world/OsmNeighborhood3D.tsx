@@ -5,10 +5,9 @@ import { DomLabel } from './DomLabel';
 import type { CameraMode, Landmark, LayerVisibility, RouteResult } from '../../types/map';
 import type { OsmWorldData } from '../../utils/osmLoader';
 import { BUILDING_CHUNK_SIZE, classifyWorldBuildings } from '../../utils/buildingPlan';
+import type { QualitySettings } from '../../utils/deviceProfile';
 import { UrbanGround } from './UrbanGround';
 import { ArchetypeBuildings } from './ArchetypeBuildings';
-
-const INITIAL_VIEW_RADIUS = 240;
 
 function computeActiveChunks(
   chunks: Map<string, { centerX: number; centerZ: number }>,
@@ -38,6 +37,7 @@ interface OsmNeighborhood3DProps {
   selectedId: string | null;
   cameraMode: CameraMode;
   activeRoute: RouteResult | null;
+  quality: QualitySettings;
   onSelectPlace: (id: string) => void;
   onFocusPlace: (id: string) => void;
 }
@@ -48,6 +48,7 @@ export function OsmNeighborhood3D({
   selectedId,
   cameraMode,
   activeRoute,
+  quality,
   onSelectPlace,
   onFocusPlace,
 }: OsmNeighborhood3DProps) {
@@ -58,14 +59,16 @@ export function OsmNeighborhood3D({
     chunkKeys: string[];
   }>(() => ({
     center: [0, 0],
-    radius: INITIAL_VIEW_RADIUS,
-    chunkKeys: computeActiveChunks(classified.chunks, 0, 0, INITIAL_VIEW_RADIUS, new Set()),
+    radius: quality.initialChunkRadius,
+    chunkKeys: computeActiveChunks(classified.chunks, 0, 0, quality.initialChunkRadius, new Set()),
   }));
 
   const trackerRef = useRef({
     x: 0,
     z: 0,
-    radius: INITIAL_VIEW_RADIUS,
+    radius: quality.initialChunkRadius,
+    tier: quality.tier,
+    mode: cameraMode,
     lastCheck: -1,
     activeSet: new Set(viewState.chunkKeys),
   });
@@ -73,7 +76,8 @@ export function OsmNeighborhood3D({
   useFrame(({ camera, controls, clock }) => {
     const now = clock.elapsedTime;
     const tr = trackerRef.current;
-    if (tr.lastCheck >= 0 && now - tr.lastCheck < 0.2) return;
+    const tierOrModeChanged = tr.tier !== quality.tier || tr.mode !== cameraMode;
+    if (!tierOrModeChanged && tr.lastCheck >= 0 && now - tr.lastCheck < 0.2) return;
     tr.lastCheck = now;
 
     const ctrl = controls as unknown as { target?: THREE.Vector3 } | null;
@@ -85,21 +89,23 @@ export function OsmNeighborhood3D({
         : 0;
     const radius =
       cameraMode === 'first-person'
-        ? 155
-        : THREE.MathUtils.clamp(dist * 1.15, 165, 360);
+        ? quality.walkRadius
+        : THREE.MathUtils.clamp(dist * 1.15, quality.minAerialRadius, quality.maxAerialRadius);
 
     const moved = Math.hypot(vx - tr.x, vz - tr.z);
-    if (moved < 18 && Math.abs(radius - tr.radius) < 25) return;
+    if (!tierOrModeChanged && moved < 18 && Math.abs(radius - tr.radius) < 25) return;
 
     tr.x = vx;
     tr.z = vz;
     tr.radius = radius;
+    tr.tier = quality.tier;
+    tr.mode = cameraMode;
 
     const nextKeys = computeActiveChunks(classified.chunks, vx, vz, radius, tr.activeSet);
     const sameChunks =
       nextKeys.length === tr.activeSet.size && nextKeys.every((k) => tr.activeSet.has(k));
 
-    if (!sameChunks || moved >= 35 || Math.abs(radius - viewState.radius) >= 40) {
+    if (tierOrModeChanged || !sameChunks || moved >= 35 || Math.abs(radius - viewState.radius) >= 40) {
       tr.activeSet = new Set(nextKeys);
       setViewState({ center: [vx, vz], radius, chunkKeys: nextKeys });
     }
@@ -167,6 +173,7 @@ export function OsmNeighborhood3D({
         showStreetFurniture={layers.streetFurniture}
         viewCenter={viewState.center}
         viewRadius={viewState.radius}
+        propDensity={quality.propDensity}
       />
 
       {/* OSM footprints rebuilt as archetype buildings, streamed progressively by camera proximity */}
