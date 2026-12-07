@@ -92,8 +92,11 @@ export function InteriorViewer({ buildingName, interiors, initialId, onClose }: 
             SAMPLE CONTENT — not a real Saifee Park interior
           </div>
         )}
-        <div className="absolute bottom-3 left-3 text-[11px] text-slate-400 bg-slate-900/70 rounded-md px-2 py-1 pointer-events-none">
+        <div className="hidden sm:block absolute bottom-3 left-3 text-[11px] text-slate-400 bg-slate-900/70 rounded-md px-2 py-1 pointer-events-none">
           Drag to orbit · right-drag to pan · scroll to zoom · Esc to exit
+        </div>
+        <div className="sm:hidden absolute bottom-2 left-2 text-[10px] text-slate-400 bg-slate-900/70 rounded-md px-2 py-0.5 pointer-events-none">
+          Drag to orbit · pinch to zoom
         </div>
       </div>
       <ViewerSidebar

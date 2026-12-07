@@ -55,7 +55,7 @@ export function InteriorLibrary({ lib, selected, onClose, onAdd, onOpen }: Props
   );
 
   return (
-    <div className="fixed top-16 right-4 z-30 w-80 max-w-[calc(100vw-2rem)] bg-slate-900/95 backdrop-blur-md border border-slate-700/70 rounded-2xl p-3.5 shadow-2xl space-y-3" data-testid="interior-library">
+    <div className="fixed bottom-0 inset-x-0 md:bottom-auto md:top-16 md:right-4 md:left-auto z-30 md:w-80 max-h-[75vh] md:max-h-[80vh] overflow-y-auto bg-slate-900/95 backdrop-blur-md border-t md:border border-slate-700/70 rounded-t-2xl md:rounded-2xl p-3.5 shadow-2xl space-y-3" data-testid="interior-library">
       <div className="flex items-center justify-between">
         <h2 className="text-xs font-bold tracking-wide text-white flex items-center gap-1.5"><Box className="w-3.5 h-3.5 text-sky-400" /> Interiors</h2>
         <button onClick={onClose} aria-label="Close interiors" className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>

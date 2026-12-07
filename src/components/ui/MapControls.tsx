@@ -58,11 +58,11 @@ export function MapControls({
   return (
     <>
       {/* Top-Right Mode Switcher + Layers + Help */}
-      <div className="fixed top-4 right-4 z-30 flex items-center gap-2">
+      <div className="fixed top-[106px] right-2.5 md:top-4 md:right-4 z-30 flex items-center gap-1.5 md:gap-2">
         <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/70 rounded-xl p-1 shadow-xl flex items-center gap-1">
           <button
             onClick={() => onSetCameraMode('aerial')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            className={`px-2.5 md:px-3 py-1.5 rounded-lg text-[11px] md:text-xs font-semibold flex items-center gap-1.5 transition-colors ${
               cameraMode === 'aerial'
                 ? 'bg-sky-600 text-white shadow'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -73,7 +73,7 @@ export function MapControls({
           </button>
           <button
             onClick={() => onSetCameraMode('first-person')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            className={`px-2.5 md:px-3 py-1.5 rounded-lg text-[11px] md:text-xs font-semibold flex items-center gap-1.5 transition-colors ${
               cameraMode === 'first-person'
                 ? 'bg-emerald-600 text-white shadow'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -90,7 +90,7 @@ export function MapControls({
             title="Interiors (upload and view)"
             aria-label="Interiors"
             data-testid="interiors-button"
-            className={`p-2.5 rounded-xl border backdrop-blur-md shadow-xl transition-colors ${
+            className={`p-2 md:p-2.5 rounded-xl border backdrop-blur-md shadow-xl transition-colors ${
               interiorsOpen
                 ? 'bg-amber-500 border-amber-300 text-slate-950'
                 : 'bg-slate-900/90 border-slate-700/70 text-slate-200 hover:bg-slate-800'
@@ -103,7 +103,8 @@ export function MapControls({
         <button
           onClick={() => setShowLayers((v) => !v)}
           title="Map Layers"
-          className={`p-2.5 rounded-xl border backdrop-blur-md shadow-xl transition-colors ${
+          aria-label="Map Layers"
+          className={`p-2 md:p-2.5 rounded-xl border backdrop-blur-md shadow-xl transition-colors ${
             showLayers
               ? 'bg-sky-600 border-sky-400 text-white'
               : 'bg-slate-900/90 border-slate-700/70 text-slate-200 hover:bg-slate-800'
@@ -115,7 +116,8 @@ export function MapControls({
         <button
           onClick={() => setShowHelp((v) => !v)}
           title="Controls & Help"
-          className={`p-2.5 rounded-xl border backdrop-blur-md shadow-xl transition-colors ${
+          aria-label="Controls & Help"
+          className={`p-2 md:p-2.5 rounded-xl border backdrop-blur-md shadow-xl transition-colors ${
             showHelp
               ? 'bg-sky-600 border-sky-400 text-white'
               : 'bg-slate-900/90 border-slate-700/70 text-slate-200 hover:bg-slate-800'
@@ -127,7 +129,7 @@ export function MapControls({
 
       {/* Layers Popover */}
       {showLayers && (
-        <div className="fixed top-16 right-4 z-30 w-60 bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 shadow-2xl">
+        <div className="fixed top-[154px] right-2.5 left-2.5 sm:left-auto sm:top-16 sm:right-4 z-30 sm:w-60 max-h-[55vh] overflow-y-auto bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 shadow-2xl">
           <div className="flex items-center justify-between mb-2.5">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
               Map Layers
@@ -159,7 +161,7 @@ export function MapControls({
       )}
 
       {/* Bottom-Right Google Maps-style Zoom, Compass, Reset, Fullscreen */}
-      <div className="fixed bottom-4 right-4 z-30 flex flex-col items-center gap-2">
+      <div className="fixed bottom-2.5 right-2.5 md:bottom-4 md:right-4 z-30 flex flex-col items-center gap-2">
         {/* Live Compass */}
         <button
           onClick={onResetAerial}
@@ -212,7 +214,7 @@ export function MapControls({
       {/* Help & Controls Modal */}
       {showHelp && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <h2 className="text-sm font-bold text-white">Navigation & Controls</h2>
               <button

@@ -61,7 +61,7 @@ export function LandmarkInfoCard({
   const badge = ACCURACY_BADGE[place.accuracy];
 
   return (
-    <div className="fixed bottom-4 right-4 sm:right-20 z-30 w-80 max-w-[calc(100vw-2rem)] bg-slate-900/92 backdrop-blur-md border border-slate-700/70 rounded-2xl p-4 shadow-2xl">
+    <div className="fixed bottom-0 inset-x-0 sm:bottom-4 sm:right-20 sm:left-auto z-30 sm:w-80 max-h-[58vh] sm:max-h-[80vh] overflow-y-auto bg-slate-900/95 backdrop-blur-md border-t sm:border border-slate-700/70 rounded-t-2xl sm:rounded-2xl p-4 shadow-2xl">
       <div className="flex items-start justify-between gap-2">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">

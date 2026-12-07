@@ -40,8 +40,8 @@ export function UploadDialog({ buildings, byBuilding, initialBuilding, usdzAvail
 
         <section className="space-y-1.5">
           <h3 className="text-xs font-semibold text-slate-200">2 · Floor</h3>
-          <div className="flex gap-2">
-            <label className="text-[11px] text-slate-400 w-28">Floor number
+          <div className="flex flex-col sm:flex-row gap-2">
+            <label className="text-[11px] text-slate-400 w-full sm:w-28">Floor number
               <input value={f.floor} onChange={(e) => f.setFloor(e.target.value)} inputMode="numeric" data-testid="floor-input" className={INPUT} />
             </label>
             <label className="text-[11px] text-slate-400 flex-1">Label (optional)

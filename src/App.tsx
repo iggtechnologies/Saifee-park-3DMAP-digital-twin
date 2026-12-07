@@ -443,7 +443,7 @@ export function App() {
   };
 
   return (
-    <div ref={containerRef} className="relative w-screen h-screen overflow-hidden bg-slate-950">
+    <div ref={containerRef} className="relative w-screen h-dvh overflow-hidden bg-slate-950">
       <SaifeeParkScene
         osmWorld={osmWorld}
         osmFailed={osmFailed}
@@ -573,7 +573,7 @@ export function App() {
 
       {cameraMode === 'first-person' && !isPointerLocked && (
         <div className="fixed inset-0 z-20 bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4 pointer-events-auto">
-          <div className="w-full max-w-md bg-slate-900/95 border border-slate-700/80 rounded-2xl p-6 shadow-2xl text-center space-y-4">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-slate-900/95 border border-slate-700/80 rounded-2xl p-5 sm:p-6 shadow-2xl text-center space-y-4">
             <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
               <Footprints className="w-6 h-6" />
             </div>
