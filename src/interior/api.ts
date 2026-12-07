@@ -1,5 +1,8 @@
 import type { Health, Interior, UploadResult } from './types';
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+const apiUrl = (path: string) => `${API_BASE}${path}`;
+
 /** Thrown for any non-2xx response; `message` is already user-readable (it comes from the server). */
 export class ApiError extends Error {
   status: number;
@@ -37,7 +40,7 @@ async function call(url: string, init?: RequestInit): Promise<Response> {
 export const interiorApi = {
   async health(): Promise<Health | null> {
     try {
-      const r = await fetch('/api/health');
+      const r = await fetch(apiUrl('/api/health'));
       if (!r.ok) return null;
       const j = (await r.json()) as Health;
       return j && j.ok ? j : null;
@@ -47,7 +50,7 @@ export const interiorApi = {
   },
 
   async list(): Promise<Interior[]> {
-    const res = await call('/api/interiors');
+    const res = await call(apiUrl('/api/interiors'));
     return (await parse<{ interiors: Interior[] }>(res)).interiors;
   },
 
@@ -55,7 +58,7 @@ export const interiorApi = {
   upload(kind: 'model' | 'video', file: File, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<UploadResult> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', `/api/uploads?kind=${kind}&name=${encodeURIComponent(file.name)}`);
+      xhr.open('POST', apiUrl(`/api/uploads?kind=${kind}&name=${encodeURIComponent(file.name)}`));
       xhr.setRequestHeader('content-type', 'application/octet-stream');
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) onProgress?.(e.loaded / e.total);
@@ -88,21 +91,21 @@ export const interiorApi = {
     notes?: string;
     sample?: boolean;
   }): Promise<Interior> {
-    const res = await call('/api/interiors', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const res = await call(apiUrl('/api/interiors'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
     return parse<Interior>(res);
   },
 
   async updateRooms(id: string, rooms: Interior['rooms']): Promise<Interior> {
-    const res = await call(`/api/interiors/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rooms }) });
+    const res = await call(apiUrl(`/api/interiors/${id}`), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rooms }) });
     return parse<Interior>(res);
   },
 
   async remove(id: string): Promise<void> {
-    const res = await call(`/api/interiors/${id}`, { method: 'DELETE' });
+    const res = await call(apiUrl(`/api/interiors/${id}`), { method: 'DELETE' });
     await parse<{ ok: boolean }>(res);
   },
 
   fileUrl(id: string, name: string): string {
-    return `/api/interiors/${id}/files/${name}`;
+    return apiUrl(`/api/interiors/${id}/files/${name}`);
   },
 };
