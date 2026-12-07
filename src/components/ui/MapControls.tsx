@@ -13,11 +13,15 @@ import {
   X,
 } from 'lucide-react';
 import type { CameraMode, LayerVisibility } from '../../types/map';
+import type { QualityMode, QualityProfile } from '../../utils/qualityManager';
 
 interface MapControlsProps {
   cameraMode: CameraMode;
   headingDeg: number;
   layers: LayerVisibility;
+  qualityMode?: QualityMode;
+  activeQualityProfile?: QualityProfile;
+  onSetQualityMode?: (mode: QualityMode) => void;
   onSetCameraMode: (mode: CameraMode) => void;
   onResetAerial: () => void;
   onZoomIn: () => void;
@@ -43,6 +47,9 @@ export function MapControls({
   cameraMode,
   headingDeg,
   layers,
+  qualityMode = 'auto',
+  activeQualityProfile = 'balanced',
+  onSetQualityMode,
   onSetCameraMode,
   onResetAerial,
   onZoomIn,
@@ -157,6 +164,34 @@ export function MapControls({
               </label>
             ))}
           </div>
+          {onSetQualityMode && (
+            <div className="mt-3 pt-2.5 border-t border-slate-800 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Graphics Quality
+                </span>
+                <span className="text-[10px] text-sky-300 capitalize">
+                  {qualityMode === 'auto' ? `Auto (${activeQualityProfile})` : activeQualityProfile}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {(['auto', 'low', 'balanced', 'high'] as QualityMode[]).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => onSetQualityMode(m)}
+                    className={`py-1 rounded-lg text-[10px] font-semibold capitalize transition-colors ${
+                      qualityMode === m
+                        ? 'bg-sky-600 text-white'
+                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

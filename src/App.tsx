@@ -10,6 +10,12 @@ import type {
 import { loadOsmWorld, type OsmWorldData } from './utils/osmLoader';
 import { setOsmColliders } from './utils/collision';
 import { planBuildingCells } from './utils/buildingPlan';
+import {
+  detectInitialQualityProfile,
+  QUALITY_PRESETS,
+  type QualityMode,
+  type QualityProfile,
+} from './utils/qualityManager';
 import { describeApproximation } from './utils/buildingArchetype';
 import {
   findNearestNodeId,
@@ -109,6 +115,14 @@ export function App() {
 
   const [minimapVisible, setMinimapVisible] = useState(true);
   const [minimapExpanded, setMinimapExpanded] = useState(false);
+
+  const [qualityMode, setQualityMode] = useState<QualityMode>('auto');
+  const [autoQualityProfile, setAutoQualityProfile] = useState<QualityProfile>(() =>
+    detectInitialQualityProfile(),
+  );
+  const effectiveProfile: QualityProfile =
+    qualityMode === 'auto' ? autoQualityProfile : qualityMode;
+  const qualitySettings = QUALITY_PRESETS[effectiveProfile];
 
   // Load real-world OpenStreetMap GeoJSON on startup
   useEffect(() => {
@@ -458,6 +472,9 @@ export function App() {
         spawnHeadingDeg={spawnHeadingDeg}
         spawnSignal={spawnSignal}
         isPointerLocked={isPointerLocked}
+        qualityMode={qualityMode}
+        qualitySettings={qualitySettings}
+        onQualityProfileChange={setAutoQualityProfile}
         onPointerLockChange={setIsPointerLocked}
         onHeadingChange={setHeadingDeg}
         onPlayerMove={handlePlayerMove}
@@ -487,6 +504,9 @@ export function App() {
         cameraMode={cameraMode}
         headingDeg={headingDeg}
         layers={layers}
+        qualityMode={qualityMode}
+        activeQualityProfile={effectiveProfile}
+        onSetQualityMode={setQualityMode}
         onSetCameraMode={handleSetCameraMode}
         onResetAerial={handleResetAerial}
         onZoomIn={() => setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })}

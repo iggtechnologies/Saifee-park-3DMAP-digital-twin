@@ -10,6 +10,7 @@ import type { MeshAcc } from '../../utils/groundGeom';
 import { ProceduralTrees } from './ProceduralTrees';
 import { StreetProps } from './StreetProps';
 import { scatterStreetProps } from '../../utils/streetProps';
+import { subsampleByDensity } from '../../utils/qualityManager';
 
 interface Props {
   world: OsmWorldData;
@@ -17,6 +18,8 @@ interface Props {
   showRoads: boolean;
   showTrees: boolean;
   showStreetFurniture: boolean;
+  treeDensity?: number;
+  furnitureDensity?: number;
 }
 
 function Layer({ acc, material, shadow = false, order }: { acc: MeshAcc; material: THREE.Material; shadow?: boolean; order: number }) {
@@ -26,11 +29,23 @@ function Layer({ acc, material, shadow = false, order }: { acc: MeshAcc; materia
   return <mesh geometry={geom} material={material} receiveShadow={shadow} castShadow={shadow} renderOrder={order} />;
 }
 
-export function UrbanGround({ world, showGround, showRoads, showTrees, showStreetFurniture }: Props) {
+export function UrbanGround({
+  world,
+  showGround,
+  showRoads,
+  showTrees,
+  showStreetFurniture,
+  treeDensity = 1,
+  furnitureDensity = 1,
+}: Props) {
   const geoms = useMemo(() => {
     const ctx = makeCtx(world);
     return { roads: buildRoads(ctx), comp: buildCompounds(ctx), trees: scatterTrees(ctx), props: scatterStreetProps(ctx) };
   }, [world]);
+
+  const visibleTrees = useMemo(() => subsampleByDensity(geoms.trees, treeDensity), [geoms.trees, treeDensity]);
+  const visibleLights = useMemo(() => subsampleByDensity(geoms.props.lights, furnitureDensity), [geoms.props.lights, furnitureDensity]);
+  const visibleCars = useMemo(() => subsampleByDensity(geoms.props.cars, furnitureDensity), [geoms.props.cars, furnitureDensity]);
 
   const mats = useMemo(() => {
     const t = getGroundTextures();
@@ -76,8 +91,8 @@ export function UrbanGround({ world, showGround, showRoads, showTrees, showStree
           <Layer acc={geoms.roads.path} material={mats.path} order={5} shadow />
         </group>
       )}
-      {showTrees && <ProceduralTrees trees={geoms.trees} />}
-      <StreetProps lights={geoms.props.lights} cars={geoms.props.cars} showLights={showStreetFurniture} showCars={showStreetFurniture} />
+      {showTrees && <ProceduralTrees trees={visibleTrees} />}
+      <StreetProps lights={visibleLights} cars={visibleCars} showLights={showStreetFurniture} showCars={showStreetFurniture} />
     </group>
   );
 }

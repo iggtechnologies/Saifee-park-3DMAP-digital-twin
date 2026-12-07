@@ -4,7 +4,7 @@ import { DomLabel } from './DomLabel';
 import type { CameraMode, Landmark, LayerVisibility, RouteResult } from '../../types/map';
 import type { OsmWorldData } from '../../utils/osmLoader';
 import { UrbanGround } from './UrbanGround';
-import { ArchetypeBuildings } from './ArchetypeBuildings';
+import { ArchetypeBuildings, type LodRadii } from './ArchetypeBuildings';
 
 interface OsmNeighborhood3DProps {
   world: OsmWorldData;
@@ -12,6 +12,9 @@ interface OsmNeighborhood3DProps {
   selectedId: string | null;
   cameraMode: CameraMode;
   activeRoute: RouteResult | null;
+  lodRadii?: LodRadii;
+  treeDensity?: number;
+  furnitureDensity?: number;
   onSelectPlace: (id: string) => void;
   onFocusPlace: (id: string) => void;
 }
@@ -22,6 +25,9 @@ export function OsmNeighborhood3D({
   selectedId,
   cameraMode,
   activeRoute,
+  lodRadii,
+  treeDensity = 1,
+  furnitureDensity = 1,
   onSelectPlace,
   onFocusPlace,
 }: OsmNeighborhood3DProps) {
@@ -79,14 +85,23 @@ export function OsmNeighborhood3D({
   return (
     <group name="osm-real-world">
       {/* Procedural urban ground: terrain, asphalt, kerbs, footpaths, compounds, walls, trees (from OSM) */}
-      <UrbanGround world={world} showGround={layers.ground} showRoads={layers.roads} showTrees={layers.trees} showStreetFurniture={layers.streetFurniture} />
+      <UrbanGround
+        world={world}
+        showGround={layers.ground}
+        showRoads={layers.roads}
+        showTrees={layers.trees}
+        showStreetFurniture={layers.streetFurniture}
+        treeDensity={treeDensity}
+        furnitureDensity={furnitureDensity}
+      />
 
-      {/* OSM footprints rebuilt as archetype buildings (floors, balconies, parapets, rooftop items) */}
+      {/* OSM footprints rebuilt as archetype buildings (progressive LOD) */}
       {layers.buildings && (
         <ArchetypeBuildings
           world={world}
           selectedId={selectedId}
           showHover={cameraMode === 'aerial'}
+          lodRadii={lodRadii}
           onSelectPlace={onSelectPlace}
           onFocusPlace={onFocusPlace}
         />
