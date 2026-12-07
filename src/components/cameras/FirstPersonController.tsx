@@ -44,6 +44,10 @@ export function FirstPersonController({
   const isGroundedRef = useRef(true);
   const lastReportRef = useRef({ x: 0, z: 0, heading: 0, time: 0 });
   const nearbyRef = useRef<Landmark | null>(null);
+  const forwardRef = useRef(new THREE.Vector3());
+  const rightRef = useRef(new THREE.Vector3());
+  const moveDirRef = useRef(new THREE.Vector3());
+  const upRef = useRef(new THREE.Vector3(0, 1, 0));
 
   // Set spawn position when entering first-person or teleporting to a starting point
   useEffect(() => {
@@ -94,15 +98,15 @@ export function FirstPersonController({
     if (!enabled) return;
     const dt = Math.min(delta, 0.05);
 
-    // Horizontal movement vectors from camera yaw
-    const forward = new THREE.Vector3();
+    // Horizontal movement vectors from camera yaw (reusing refs to avoid per-frame allocations)
+    const forward = forwardRef.current;
     camera.getWorldDirection(forward);
     forward.y = 0;
     if (forward.lengthSq() > 1e-6) forward.normalize();
 
-    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+    const right = rightRef.current.crossVectors(forward, upRef.current).normalize();
 
-    const moveDir = new THREE.Vector3();
+    const moveDir = moveDirRef.current.set(0, 0, 0);
     const keys = keysRef.current;
 
     if (isPointerLocked) {

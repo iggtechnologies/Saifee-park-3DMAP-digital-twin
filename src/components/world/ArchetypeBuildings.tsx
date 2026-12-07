@@ -4,7 +4,8 @@ import type { OsmBuilding, OsmWorldData } from '../../utils/osmLoader';
 import type { MeshAcc } from '../../utils/groundGeom';
 import type { Archetype } from '../../utils/buildingArchetype';
 import { planBuildings } from '../../utils/buildingPlan';
-import { Merged, Outline, disposeBuildingMaterials, makeBuildingMaterials, type HitFn } from './BuildingParts';
+import { disposeBuildingMaterials, makeBuildingMaterials } from '../../utils/buildingMaterials';
+import { Merged, Outline, type HitFn } from './BuildingParts';
 
 interface Props {
   world: OsmWorldData;

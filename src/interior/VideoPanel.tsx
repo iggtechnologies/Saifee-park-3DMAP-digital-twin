@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AlertTriangle, Film } from 'lucide-react';
 import type { Interior } from './types';
 import { interiorApi } from './api';
@@ -21,6 +21,17 @@ export const VideoPanel = forwardRef<VideoPanelHandle, { interior: Interior }>(f
       void node.play().catch(() => undefined);
     },
   }));
+
+  useEffect(() => {
+    const node = el.current;
+    return () => {
+      if (node) {
+        node.pause();
+        node.removeAttribute('src');
+        node.load();
+      }
+    };
+  }, [interior.id]);
 
   if (!v) {
     return (

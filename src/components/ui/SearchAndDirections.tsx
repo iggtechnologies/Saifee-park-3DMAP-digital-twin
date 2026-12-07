@@ -39,7 +39,8 @@ interface SearchAndDirectionsProps {
   routeOriginId: string;
   routeDestId: string;
   activeRoute: RouteResult | null;
-  directionsOpenSignal?: number;
+  showDirections: boolean;
+  onToggleDirections: () => void;
   onSelectPlace: (id: string) => void;
   onSetRouteOrigin: (id: string) => void;
   onSetRouteDest: (id: string) => void;
@@ -53,7 +54,8 @@ export function SearchAndDirections({
   routeOriginId,
   routeDestId,
   activeRoute,
-  directionsOpenSignal = 0,
+  showDirections,
+  onToggleDirections,
   onSelectPlace,
   onSetRouteOrigin,
   onSetRouteDest,
@@ -63,14 +65,6 @@ export function SearchAndDirections({
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [isFocused, setIsFocused] = useState(false);
-  const [showDirections, setShowDirections] = useState(false);
-
-  useEffect(() => {
-    if (directionsOpenSignal > 0) {
-      setShowDirections(true);
-      setIsFocused(false);
-    }
-  }, [directionsOpenSignal]);
 
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
@@ -175,7 +169,10 @@ export function SearchAndDirections({
             <p className="text-[10px] text-slate-400">Interactive Neighbourhood Digital Twin</p>
           </div>
           <button
-            onClick={() => setShowDirections((v) => !v)}
+            onClick={() => {
+              setIsFocused(false);
+              onToggleDirections();
+            }}
             title="Directions & Route Planner"
             className={`p-1.5 rounded-lg transition-colors flex items-center gap-1 text-xs font-medium ${
               showDirections || activeRoute

@@ -35,6 +35,8 @@ export function AerialCamera({
     goalTarget: new THREE.Vector3(0, 0, 0),
   });
   const lastHeadingRef = useRef(0);
+  const dirVecRef = useRef(new THREE.Vector3());
+  const offsetVecRef = useRef(new THREE.Vector3());
 
   useEffect(() => {
     if (!enabled || !command) return;
@@ -46,7 +48,7 @@ export function AerialCamera({
   useEffect(() => {
     if (!enabled || !zoomDeltaSignal || !controlsRef.current) return;
     const ctrl = controlsRef.current;
-    const offset = camera.position.clone().sub(ctrl.target);
+    const offset = offsetVecRef.current.copy(camera.position).sub(ctrl.target);
     const newLen = THREE.MathUtils.clamp(offset.length() * zoomDeltaSignal.factor, 18, 750);
     offset.setLength(newLen);
     animRef.current.goalPos.copy(ctrl.target).add(offset);
@@ -78,7 +80,7 @@ export function AerialCamera({
     ctrl.target.y = THREE.MathUtils.clamp(ctrl.target.y, 0, 80);
 
     // Calculate compass heading (0 = North / -Z)
-    const dir = new THREE.Vector3();
+    const dir = dirVecRef.current;
     camera.getWorldDirection(dir);
     const headingRad = Math.atan2(dir.x, -dir.z);
     const headingDeg = (THREE.MathUtils.radToDeg(headingRad) + 360) % 360;

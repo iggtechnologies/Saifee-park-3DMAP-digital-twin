@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
 import { DomLabel } from './DomLabel';
 import type { CameraMode, Landmark, LayerVisibility, RouteResult } from '../../types/map';
 import type { OsmWorldData } from '../../utils/osmLoader';
@@ -42,6 +43,27 @@ export function OsmNeighborhood3D({
     }
     return segs;
   }, [activeRoute]);
+
+  const routeRes = useMemo(
+    () => ({
+      geom: new THREE.BoxGeometry(1.8, 0.08, 1),
+      mat: new THREE.MeshStandardMaterial({
+        color: '#0ea5e9',
+        emissive: '#0284c7',
+        emissiveIntensity: 0.6,
+        roughness: 0.35,
+      }),
+    }),
+    [],
+  );
+
+  useEffect(
+    () => () => {
+      routeRes.geom.dispose();
+      routeRes.mat.dispose();
+    },
+    [routeRes],
+  );
 
   const namedLandmarks: Landmark[] = useMemo(
     () =>
@@ -92,17 +114,14 @@ export function OsmNeighborhood3D({
       {layers.routes && activeRoute && (
         <group name="active-route-ribbon">
           {routeSegments.map((seg) => (
-            <group key={seg.key} position={[seg.midX, 0.15, seg.midZ]} rotation={[0, seg.angle, 0]}>
-              <mesh>
-                <boxGeometry args={[1.8, 0.08, seg.length + 0.6]} />
-                <meshStandardMaterial
-                  color="#0ea5e9"
-                  emissive="#0284c7"
-                  emissiveIntensity={0.6}
-                  roughness={0.35}
-                />
-              </mesh>
-            </group>
+            <mesh
+              key={seg.key}
+              position={[seg.midX, 0.15, seg.midZ]}
+              rotation={[0, seg.angle, 0]}
+              scale={[1, 1, seg.length + 0.6]}
+              geometry={routeRes.geom}
+              material={routeRes.mat}
+            />
           ))}
         </group>
       )}

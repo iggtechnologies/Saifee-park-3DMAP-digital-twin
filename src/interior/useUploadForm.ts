@@ -3,7 +3,8 @@ import { interiorApi } from './api';
 import type { Interior } from './types';
 import type { PickedBuilding } from './BuildingPicker';
 import type { SlotState } from './FileSlot';
-import { parseStart, type RoomDraft } from './RoomEditor';
+import { parseStart } from './format';
+import type { RoomDraft } from './RoomEditor';
 
 /** All state and actions of the "Add interior" dialog, kept out of the JSX. */
 export function useUploadForm(initialBuilding: PickedBuilding | null, onImported: (i: Interior) => void) {

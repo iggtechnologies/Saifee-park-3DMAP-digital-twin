@@ -7,15 +7,6 @@ export interface RoomDraft {
   start: string;
 }
 
-export function parseStart(s: string): number | null {
-  const t = s.trim();
-  if (!t) return null;
-  const m = /^(\d+):([0-5]?\d)$/.exec(t);
-  if (m) return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
-  const n = Number(t);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-}
-
 export function RoomEditor({ rooms, onChange, hasVideo }: { rooms: RoomDraft[]; onChange: (r: RoomDraft[]) => void; hasVideo: boolean }) {
   const update = (key: number, patch: Partial<RoomDraft>) => onChange(rooms.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   return (

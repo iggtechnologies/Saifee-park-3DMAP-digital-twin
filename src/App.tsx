@@ -77,7 +77,7 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [routeOriginId, setRouteOriginId] = useState<string>('current-position');
   const [routeDestId, setRouteDestId] = useState<string>('');
-  const [directionsOpenSignal, setDirectionsOpenSignal] = useState(0);
+  const [showDirections, setShowDirections] = useState(false);
 
   const [aerialCommand, setAerialCommand] = useState<AerialCameraCommand | null>(
     INITIAL_AERIAL_COMMAND,
@@ -305,7 +305,7 @@ export function App() {
       const lm = activeLandmarks.find((l) => l.id === id);
       if (lm) {
         setRouteDestId(lm.id);
-        setDirectionsOpenSignal((s) => s + 1);
+        setShowDirections(true);
         return;
       }
       const ob = osmWorld?.buildings.find((b) => b.id === id);
@@ -322,7 +322,7 @@ export function App() {
           }
         }
         setRouteDestId(bestLm.id);
-        setDirectionsOpenSignal((s) => s + 1);
+        setShowDirections(true);
       }
     },
     [activeLandmarks, osmWorld],
@@ -390,9 +390,9 @@ export function App() {
 
   const handleToggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
-      containerRef.current?.requestFullscreen().catch(() => {});
+      containerRef.current?.requestFullscreen().catch(() => { });
     } else {
-      document.exitFullscreen().catch(() => {});
+      document.exitFullscreen().catch(() => { });
     }
   }, []);
 
@@ -475,7 +475,8 @@ export function App() {
         routeOriginId={routeOriginId}
         routeDestId={routeDestId}
         activeRoute={activeRoute}
-        directionsOpenSignal={directionsOpenSignal}
+        showDirections={showDirections}
+        onToggleDirections={() => setShowDirections((v) => !v)}
         onSelectPlace={focusPlace}
         onSetRouteOrigin={setRouteOriginId}
         onSetRouteDest={setRouteDestId}

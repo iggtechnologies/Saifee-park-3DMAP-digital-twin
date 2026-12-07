@@ -8,3 +8,12 @@ export function formatTime(s: number): string {
   const m = Math.floor(s / 60);
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 }
+
+export function parseStart(s: string): number | null {
+  const t = s.trim();
+  if (!t) return null;
+  const m = /^(\d+):([0-5]?\d)$/.exec(t);
+  if (m) return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}

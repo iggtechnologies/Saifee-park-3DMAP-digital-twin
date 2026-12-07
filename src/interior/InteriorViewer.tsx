@@ -32,12 +32,13 @@ export function InteriorViewer({ buildingName, interiors, initialId, onClose }: 
   const [roomName, setRoomName] = useState<string | null>(null);
   const video = useRef<VideoPanelHandle>(null);
 
-  useEffect(() => {
+  const handleSelectFloor = useCallback((id: string) => {
+    setActiveId(id);
     setLoaded(false);
     setError(null);
     setRoomName(null);
     setFocus(null);
-  }, [activeId]);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -106,7 +107,7 @@ export function InteriorViewer({ buildingName, interiors, initialId, onClose }: 
         active={active}
         labels={labels}
         roomName={roomName}
-        onFloor={setActiveId}
+        onFloor={handleSelectFloor}
         onLabels={setLabels}
         onRoom={goRoom}
         onClose={onClose}

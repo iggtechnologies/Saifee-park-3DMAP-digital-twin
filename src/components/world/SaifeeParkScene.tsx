@@ -1,4 +1,4 @@
-import { Component, Suspense, type ReactNode } from 'react';
+import { Component, Suspense, lazy, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Sky, useProgress } from '@react-three/drei';
 import * as THREE from 'three';
@@ -11,10 +11,14 @@ import type {
 import type { OsmWorldData } from '../../utils/osmLoader';
 import { AerialCamera, type AerialCameraCommand } from '../cameras/AerialCamera';
 import { FirstPersonController } from '../cameras/FirstPersonController';
-import { SaifeeParkGLB } from './SaifeeParkGLB';
 import { OsmNeighborhood3D } from './OsmNeighborhood3D';
 import { HeroLandmarks } from './HeroLandmarks';
 import { EnvironmentProps } from './EnvironmentProps';
+
+// Lazy-load legacy GLB fallback so it is only fetched if OSM GeoJSON fails.
+const SaifeeParkGLB = lazy(() =>
+  import('./SaifeeParkGLB').then((m) => ({ default: m.SaifeeParkGLB })),
+);
 
 interface SceneErrorBoundaryState {
   hasError: boolean;

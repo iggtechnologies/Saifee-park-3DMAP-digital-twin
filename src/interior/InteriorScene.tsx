@@ -10,6 +10,24 @@ export interface FocusRequest {
   position: [number, number, number];
 }
 
+function disposeObject3D(root: THREE.Object3D): void {
+  const textureKeys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'] as const;
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry?.dispose();
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      for (const key of textureKeys) {
+        const tex = (mat as unknown as Record<string, THREE.Texture | undefined>)[key];
+        tex?.dispose();
+      }
+      mat.dispose();
+    }
+  });
+}
+
 function Model({ url, onLoaded, onError }: { url: string; onLoaded: (size: [number, number, number], center: THREE.Vector3) => void; onError: (m: string) => void }) {
   const gltf = useGLTF(url, false, false, (loader) => {
     loader.manager.onError = () => onError('The 3D model file could not be loaded.');
@@ -32,7 +50,13 @@ function Model({ url, onLoaded, onError }: { url: string; onLoaded: (size: [numb
     onLoaded([size.x, size.y, size.z], center);
   }, [scene, onLoaded]);
 
-  useEffect(() => () => useGLTF.clear(url), [url]);
+  useEffect(
+    () => () => {
+      disposeObject3D(scene);
+      useGLTF.clear(url);
+    },
+    [scene, url],
+  );
   return <primitive object={scene} />;
 }
 
@@ -81,6 +105,15 @@ export interface InteriorSceneProps {
 
 export default function InteriorScene({ modelUrl, rooms, showLabels, focus, onSelectRoom, onLoaded, onError }: InteriorSceneProps) {
   const [home, setHome] = useState<{ center: THREE.Vector3; size: number } | null>(null);
+  const pinRes = useMemo(
+    () => ({
+      geom: new THREE.SphereGeometry(0.16, 16, 16),
+      mat: new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+    }),
+    [],
+  );
+  useEffect(() => () => { pinRes.geom.dispose(); pinRes.mat.dispose(); }, [pinRes]);
+
   const handleLoaded = useMemo(
     () => (size: [number, number, number], center: THREE.Vector3) => {
       const s = Math.max(...size);
@@ -109,10 +142,11 @@ export default function InteriorScene({ modelUrl, rooms, showLabels, focus, onSe
           .filter((r) => r.position)
           .map((r) => (
             <group key={r.id} position={r.position as [number, number, number]}>
-              <mesh onClick={(e) => { e.stopPropagation(); onSelectRoom(r); }}>
-                <sphereGeometry args={[0.16, 16, 16]} />
-                <meshBasicMaterial color="#38bdf8" />
-              </mesh>
+              <mesh
+                geometry={pinRes.geom}
+                material={pinRes.mat}
+                onClick={(e) => { e.stopPropagation(); onSelectRoom(r); }}
+              />
               <DomLabel
                 position={[r.position![0], r.position![1] + 0.45, r.position![2]]}
                 text={r.name}
