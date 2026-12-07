@@ -1,5 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Globe, LocateFixed, MousePointerClick, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Footprints, Globe, MousePointerClick, Sparkles } from 'lucide-react';
 import { BUILDINGS } from './data/buildings';
 import { LANDMARKS } from './data/landmarks';
 import type {
@@ -26,8 +26,6 @@ import {
   setActiveRoadGraph,
 } from './utils/routing';
 import type { AerialCameraCommand } from './components/cameras/AerialCamera';
-import type { TouchWalkInput } from './components/cameras/FirstPersonController';
-import { useGpsWalk } from './utils/useGpsWalk';
 import { SaifeeParkScene } from './components/world/SaifeeParkScene';
 import { SearchAndDirections } from './components/ui/SearchAndDirections';
 import {
@@ -37,10 +35,6 @@ import {
 } from './components/ui/LandmarkInfoCard';
 import { MapControls } from './components/ui/MapControls';
 import { Minimap } from './components/ui/Minimap';
-import { PwaStatusBar } from './components/ui/PwaStatusBar';
-import { usePwa } from './pwa/usePwa';
-
-const ArNavigationView = lazy(() => import('./components/ar/ArNavigationView'));
 import { useInteriors } from './interior/useInteriors';
 import { InteriorLibrary } from './interior/InteriorLibrary';
 import { UploadDialog } from './interior/UploadDialog';
@@ -108,14 +102,6 @@ export function App() {
   const [spawnSignal, setSpawnSignal] = useState<number>(1);
   const [spawnHeadingDeg, setSpawnHeadingDeg] = useState(0);
   const [isPointerLocked, setIsPointerLocked] = useState(false);
-  const [touchWalkActive, setTouchWalkActive] = useState(false);
-  const [gpsWalkEnabled, setGpsWalkEnabled] = useState(true);
-  const touchWalkRef = useRef<TouchWalkInput>({ forward: 0, strafe: 0 });
-  const isTouchDevice = useMemo(
-    () => typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0),
-    [],
-  );
-  const gpsWalk = useGpsWalk(cameraMode === 'first-person' && (isPointerLocked || touchWalkActive) && gpsWalkEnabled);
 
   const [playerPos, setPlayerPos] = useState<[number, number]>([
     DEFAULT_STREET_SPAWN[0],
@@ -129,9 +115,7 @@ export function App() {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [viewing, setViewing] = useState<{ buildingId: string; initialId?: string } | null>(null);
-  const [arOpen, setArOpen] = useState(false);
 
-  const pwa = usePwa();
   const [minimapVisible, setMinimapVisible] = useState(true);
   const [minimapExpanded, setMinimapExpanded] = useState(false);
 
@@ -398,10 +382,6 @@ export function App() {
     if (mode === 'aerial' && document.pointerLockElement) {
       document.exitPointerLock();
     }
-    if (mode !== 'first-person') {
-      setTouchWalkActive(false);
-      touchWalkRef.current = { forward: 0, strafe: 0 };
-    }
     setCameraMode(mode);
   }, []);
 
@@ -475,10 +455,6 @@ export function App() {
   }, []);
 
   const requestCanvasPointerLock = () => {
-    if (isTouchDevice) {
-      setTouchWalkActive(true);
-      return;
-    }
     const canvas = containerRef.current?.querySelector('canvas');
     if (canvas) {
       // Chrome rejects the request without a fresh user gesture (e.g. right after Esc). That is harmless: the
@@ -508,9 +484,6 @@ export function App() {
         spawnHeadingDeg={spawnHeadingDeg}
         spawnSignal={spawnSignal}
         isPointerLocked={isPointerLocked}
-        touchWalkRef={touchWalkRef}
-        gpsTargetRef={gpsWalk.targetPosRef}
-        gpsHeadingRef={gpsWalk.compassHeadingRef}
         onPointerLockChange={setIsPointerLocked}
         onHeadingChange={setHeadingDeg}
         onPlayerMove={handlePlayerMove}
@@ -548,10 +521,6 @@ export function App() {
         onToggleFullscreen={handleToggleFullscreen}
         onToggleInteriors={() => setLibraryOpen((v) => !v)}
         interiorsOpen={libraryOpen}
-        onOpenAr={() => {
-          if (document.pointerLockElement) document.exitPointerLock();
-          setArOpen(true);
-        }}
         qualityPref={qualityPref}
         activeQualityTier={activeQualityTier}
         hardwareSpecs={hardwareSpecs}
@@ -615,138 +584,25 @@ export function App() {
         onSelectLandmark={focusPlace}
       />
 
-      <PwaStatusBar pwa={pwa} />
-
-      {arOpen && (
-        <Suspense fallback={null}>
-          <ArNavigationView
-            landmarks={activeLandmarks}
-            activeRoute={activeRoute}
-            playerPos={playerPos}
-            onSelectPlace={(id) => {
-              setSelectedId(id);
-            }}
-            onExit={() => setArOpen(false)}
-          />
-        </Suspense>
-      )}
-
-      {cameraMode === 'first-person' && (isPointerLocked || touchWalkActive) && (
+      {cameraMode === 'first-person' && isPointerLocked && (
         <>
           <div className="fixed inset-0 pointer-events-none flex items-center justify-center z-20">
             <div className="w-2 h-2 rounded-full bg-white/80 ring-2 ring-slate-900/60" />
           </div>
           {nearbyLandmark && (
-            <button
-              type="button"
-              onClick={() => handleInteractLandmark(nearbyLandmark)}
-              className={`fixed ${touchWalkActive ? 'bottom-44' : 'bottom-24'} left-1/2 -translate-x-1/2 z-30 ${touchWalkActive ? 'pointer-events-auto' : 'pointer-events-none'} px-4 py-2 rounded-full bg-slate-900/90 border border-emerald-500/50 text-white text-xs font-semibold shadow-xl flex items-center gap-2`}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4 py-2 rounded-full bg-slate-900/90 border border-emerald-500/50 text-white text-xs font-semibold shadow-xl flex items-center gap-2">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
               <span>
-                Near <strong>{nearbyLandmark.name}</strong> —{' '}
-                {touchWalkActive ? 'Tap to inspect' : (
-                  <>
-                    Press{' '}
-                    <kbd className="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">E</kbd>{' '}
-                    to inspect
-                  </>
-                )}
+                Near <strong>{nearbyLandmark.name}</strong> â€” Press{' '}
+                <kbd className="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">E</kbd>{' '}
+                to inspect
               </span>
-            </button>
-          )}
-          {touchWalkActive && (
-            <>
-              <div className="fixed top-[152px] left-2.5 z-30 flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setGpsWalkEnabled((v) => !v)}
-                  className={`px-2.5 py-1.5 rounded-full border text-[11px] font-semibold shadow-lg flex items-center gap-1.5 ${
-                    gpsWalkEnabled && gpsWalk.status === 'tracking'
-                      ? 'bg-emerald-950/90 border-emerald-500/70 text-emerald-200'
-                      : 'bg-slate-900/90 border-slate-700 text-slate-200'
-                  }`}
-                >
-                  <LocateFixed className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                  <span>
-                    {!gpsWalkEnabled
-                      ? 'GPS Off (Touch Pad)'
-                      : gpsWalk.status === 'tracking'
-                        ? `GPS Live (±${gpsWalk.accuracyM ?? '?'} m)`
-                        : gpsWalk.status === 'outside'
-                          ? 'Outside Saifee Park (Pad)'
-                          : gpsWalk.status === 'denied'
-                            ? 'GPS Denied (Pad)'
-                            : 'Searching GPS...'}
-                  </span>
-                </button>
-                {gpsWalkEnabled && gpsWalk.needsIosCompassPermission && (
-                  <button
-                    type="button"
-                    onClick={() => void gpsWalk.requestIosCompass()}
-                    className="px-2.5 py-1.5 rounded-full bg-sky-600 text-white text-[11px] font-semibold shadow-lg"
-                  >
-                    Enable Compass
-                  </button>
-                )}
-              </div>
-
-              {gpsWalk.status !== 'tracking' && (
-                <div className="fixed bottom-4 right-16 z-30 grid grid-cols-3 gap-1.5 select-none touch-none">
-                  <div />
-                  <button
-                    type="button"
-                    aria-label="Walk Forward"
-                    onPointerDown={() => { touchWalkRef.current.forward = 1; }}
-                    onPointerUp={() => { touchWalkRef.current.forward = 0; }}
-                    onPointerCancel={() => { touchWalkRef.current.forward = 0; }}
-                    onPointerLeave={() => { touchWalkRef.current.forward = 0; }}
-                    className="w-12 h-12 rounded-xl bg-slate-900/90 border border-slate-700 text-white flex items-center justify-center active:bg-emerald-600 shadow-lg"
-                  >
-                    <ArrowUp className="w-5 h-5" />
-                  </button>
-                  <div />
-                  <button
-                    type="button"
-                    aria-label="Strafe Left"
-                    onPointerDown={() => { touchWalkRef.current.strafe = -1; }}
-                    onPointerUp={() => { touchWalkRef.current.strafe = 0; }}
-                    onPointerCancel={() => { touchWalkRef.current.strafe = 0; }}
-                    onPointerLeave={() => { touchWalkRef.current.strafe = 0; }}
-                    className="w-12 h-12 rounded-xl bg-slate-900/90 border border-slate-700 text-white flex items-center justify-center active:bg-emerald-600 shadow-lg"
-                  >
-                    <ArrowLeft className="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Walk Backward"
-                    onPointerDown={() => { touchWalkRef.current.forward = -1; }}
-                    onPointerUp={() => { touchWalkRef.current.forward = 0; }}
-                    onPointerCancel={() => { touchWalkRef.current.forward = 0; }}
-                    onPointerLeave={() => { touchWalkRef.current.forward = 0; }}
-                    className="w-12 h-12 rounded-xl bg-slate-900/90 border border-slate-700 text-white flex items-center justify-center active:bg-emerald-600 shadow-lg"
-                  >
-                    <ArrowDown className="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Strafe Right"
-                    onPointerDown={() => { touchWalkRef.current.strafe = 1; }}
-                    onPointerUp={() => { touchWalkRef.current.strafe = 0; }}
-                    onPointerCancel={() => { touchWalkRef.current.strafe = 0; }}
-                    onPointerLeave={() => { touchWalkRef.current.strafe = 0; }}
-                    className="w-12 h-12 rounded-xl bg-slate-900/90 border border-slate-700 text-white flex items-center justify-center active:bg-emerald-600 shadow-lg"
-                  >
-                    <ArrowRight className="w-5 h-5" />
-                  </button>
-                </div>
-              )}
-            </>
+            </div>
           )}
         </>
       )}
 
-      {cameraMode === 'first-person' && !isPointerLocked && !touchWalkActive && (
+      {cameraMode === 'first-person' && !isPointerLocked && (
         <div className="fixed inset-0 z-20 bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4 pointer-events-auto">
           <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-slate-900/95 border border-slate-700/80 rounded-2xl p-5 sm:p-6 shadow-2xl text-center space-y-4">
             <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
@@ -786,7 +642,7 @@ export function App() {
                 className="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg"
               >
                 <MousePointerClick className="w-4 h-4" />
-                {isTouchDevice ? 'Start Touch Walk' : 'Click to Start Walking'}
+                Click to Start Walking
               </button>
               <button
                 onClick={() => handleSetCameraMode('aerial')}

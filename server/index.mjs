@@ -24,8 +24,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 //Decides which type of file is being sent//
 const STATIC_MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json', '.geojson': 'application/json', '.webmanifest': 'application/manifest+json',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
+  '.json': 'application/json', '.geojson': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
   '.glb': 'model/gltf-binary', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain',
 };
 
@@ -47,8 +46,7 @@ export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, dist
     if (!existsSync(file) || statSync(file).isDirectory()) file = join(dist, 'index.html'); // SPA fallback
     const type = STATIC_MIME[extname(file).toLowerCase()] ?? 'application/octet-stream';
     const hashed = /[\\/]assets[\\/]/.test(file);
-    const cacheHeader = hashed ? 'public, max-age=31536000, immutable' : 'no-cache';
-    res.writeHead(200, { 'content-type': type, 'cache-control': cacheHeader, 'x-content-type-options': 'nosniff' });
+    res.writeHead(200, { 'content-type': type, 'cache-control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache', 'x-content-type-options': 'nosniff' });
     if (req.method === 'HEAD') return res.end();
     createReadStream(file).pipe(res);
   });

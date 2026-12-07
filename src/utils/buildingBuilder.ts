@@ -80,8 +80,6 @@ export function resetBudgets(): void {
   globalBalconies = 0;
 }
 
-export type BuildingLod = 'high' | 'medium' | 'low';
-
 export interface BuildSpec {
   b: OsmBuilding;
   idx: number;
@@ -89,8 +87,8 @@ export interface BuildSpec {
   levels: number;
 }
 
-/** Adds one building at the requested LOD ('high' = full detail, 'medium' = walls+roof, 'low' = massing). */
-export function addBuilding(m: BuildingMeshes, ctx: GroundCtx, s: BuildSpec, lod: BuildingLod = 'high'): void {
+/** Adds one building: walls (floor-aligned UVs), entrance, shopfront, parapet, balconies, roof items. */
+export function addBuilding(m: BuildingMeshes, ctx: GroundCtx, s: BuildSpec): void {
   const { b, arch, levels } = s;
   const h = levels * STOREY;
   const hash = hashId(b.id);
@@ -103,16 +101,14 @@ export function addBuilding(m: BuildingMeshes, ctx: GroundCtx, s: BuildSpec, lod
   const n = ring0.length;
 
   const tint = TINTS[hash % TINTS.length];
-  const wall = lod === 'low' ? m.trim : m.walls[arch];
-  const shop = lod === 'high' && SHOP_TYPES.has(arch);
+  const wall = m.walls[arch];
+  const shop = SHOP_TYPES.has(arch);
   const wallBase = shop ? STOREY * 1.25 : 0;
   wall.mark(b.id);
-  if (lod === 'high') {
-    m.shops.mark(b.id);
-    m.trim.mark(b.id);
-    m.parts.mark(b.id);
-  }
+  m.shops.mark(b.id);
+  m.trim.mark(b.id);
   m.roof.mark(b.id);
+  m.parts.mark(b.id);
   m.stats.buildings++;
 
   let u = 0;
@@ -128,18 +124,9 @@ export function addBuilding(m: BuildingMeshes, ctx: GroundCtx, s: BuildSpec, lod
     const v1 = (h - wallBase) / STOREY;
     wallQuad(wall, a[0], a[1], c[0], c[1], wallBase, h, u / TILE_W, (u + L) / TILE_W, wallBase / STOREY, wallBase / STOREY + v1, nx, nz);
     u += L;
-    if (lod === 'high') {
-      const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
-      const rd = nearestRoad(ctx, mx + nx * 3, mz + nz * 3);
-      if (L > 3 && rd < bestRoad - (L > bestLen ? 0 : 0.5)) { bestRoad = rd; bestEdge = i; bestLen = L; }
-    }
-  }
-
-  if (lod !== 'high') {
-    const rc = ROOFS[hash % ROOFS.length];
-    m.roof.setColor(rc[0], rc[1], rc[2]);
-    fillPoly(m.roof, ring0, h + 0.04);
-    return;
+    const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
+    const rd = nearestRoad(ctx, mx + nx * 3, mz + nz * 3);
+    if (L > 3 && rd < bestRoad - (L > bestLen ? 0 : 0.5)) { bestRoad = rd; bestEdge = i; bestLen = L; }
   }
 
   // Ground floor of shop buildings: dark glazed shopfront with a coloured fascia sign

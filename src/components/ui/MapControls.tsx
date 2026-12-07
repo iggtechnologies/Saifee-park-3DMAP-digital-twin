@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Box,
-  Camera,
   Compass,
   Expand,
   Footprints,
@@ -28,7 +27,6 @@ interface MapControlsProps {
   onToggleFullscreen: () => void;
   onToggleInteriors?: () => void;
   interiorsOpen?: boolean;
-  onOpenAr?: () => void;
   qualityPref: QualityPreference;
   activeQualityTier: QualityTier;
   hardwareSpecs: HardwareSpecs;
@@ -59,7 +57,6 @@ export function MapControls({
   onToggleFullscreen,
   onToggleInteriors,
   interiorsOpen,
-  onOpenAr,
   qualityPref,
   activeQualityTier,
   hardwareSpecs,
@@ -95,18 +92,6 @@ export function MapControls({
             <Footprints className="w-3.5 h-3.5" />
             <span>Street Walk</span>
           </button>
-          {onOpenAr && (
-            <button
-              onClick={onOpenAr}
-              title="AR Navigation"
-              aria-label="AR Navigation"
-              data-testid="ar-button"
-              className="px-2.5 md:px-3 py-1.5 rounded-lg text-[11px] md:text-xs font-semibold flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-violet-600/80 transition-colors"
-            >
-              <Camera className="w-3.5 h-3.5" />
-              <span>AR</span>
-            </button>
-          )}
         </div>
 
         {onToggleInteriors && (

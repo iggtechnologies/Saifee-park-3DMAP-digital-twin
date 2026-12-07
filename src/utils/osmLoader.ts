@@ -3,17 +3,13 @@ import { PDF_DERIVED_MARKERS, PDF_FIT } from '../data/ezziMarkers';
 import { pointInPoly } from './groundGeom';
 
 // Origin anchored at Saifee Masjid, Marol, Mumbai (from references/export.geojson)
-export const ORIGIN_LAT = 19.11413;
-export const ORIGIN_LON = 72.875916;
+const ORIGIN_LAT = 19.11413;
+const ORIGIN_LON = 72.875916;
 const M_PER_LAT = 110690;
 const M_PER_LON = 111320 * Math.cos((ORIGIN_LAT * Math.PI) / 180);
 
 export function lonLatToXZ(lon: number, lat: number): [number, number] {
   return [(lon - ORIGIN_LON) * M_PER_LON, -(lat - ORIGIN_LAT) * M_PER_LAT];
-}
-
-export function xzToLonLat(x: number, z: number): [number, number] {
-  return [ORIGIN_LON + x / M_PER_LON, ORIGIN_LAT - z / M_PER_LAT];
 }
 
 export const COLONY_MOHALLAS: ZoneLabel[] = [

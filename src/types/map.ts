@@ -1,4 +1,4 @@
-﻿export type AccuracyLevel =
+export type AccuracyLevel =
   | 'pdf-derived'
   | 'streetview-informed'
   | 'osm-derived'

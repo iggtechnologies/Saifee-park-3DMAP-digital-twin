@@ -93,7 +93,7 @@ export function UrbanGround({ world, showGround, showRoads, showTrees, showStree
         <group name="ground-surfaces">
           <mesh
             rotation={[-Math.PI / 2, 0, 0]}
-            position={[0, -0.8, 0]}
+            position={[0, -0.09, 0]}
             receiveShadow
             renderOrder={-3}
           >
