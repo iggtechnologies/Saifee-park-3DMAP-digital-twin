@@ -102,7 +102,6 @@ export function UrbanGround({ world, showGround, showRoads, showTrees, showStree
               map={mats.soilMap}
               color="#e6dcc8"
               roughness={1}
-              depthWrite={false}
             />
           </mesh>
           <Layer acc={geoms.comp.residential} material={mats.residential} order={1} />
