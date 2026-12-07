@@ -9,7 +9,7 @@ import type {
 } from './types/map';
 import { loadOsmWorld, type OsmWorldData } from './utils/osmLoader';
 import { setOsmColliders } from './utils/collision';
-import { planBuildings } from './utils/buildingPlan';
+import { planBuildingCells } from './utils/buildingPlan';
 import { describeApproximation } from './utils/buildingArchetype';
 import {
   findNearestNodeId,
@@ -158,7 +158,7 @@ export function App() {
       // Named OSM buildings: show the drawn storeys / archetype instead of the loader's generic text
       const bld = osmWorld?.buildings.find((b) => b.id === lm.id && !b.isSaifeeMasjid);
       if (bld && osmWorld) {
-        const arch = planBuildings(osmWorld).info.get(bld.id)?.arch ?? 'apartmentA';
+        const arch = planBuildingCells(osmWorld).info.get(bld.id)?.arch ?? 'apartmentA';
         return {
           id: lm.id,
           name: lm.name,
@@ -187,7 +187,7 @@ export function App() {
         category: 'building',
         zone: 'marol',
         description: describeApproximation(
-          (osmWorld && planBuildings(osmWorld).info.get(ob.id)?.arch) || 'apartmentA',
+          (osmWorld && planBuildingCells(osmWorld).info.get(ob.id)?.arch) || 'apartmentA',
           ob.levels,
           ob.osmLevels,
         ),
