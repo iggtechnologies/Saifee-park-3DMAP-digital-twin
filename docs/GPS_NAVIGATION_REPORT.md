@@ -2,7 +2,8 @@
 
 ## Root causes found
 
-- GPS camera navigation selected the nearest node in the Saifee Park OSM road graph. Coordinates outside that extract were therefore routed against an unrelated local graph, so distant routes could fail or start from a misleading node.
+- GPS camera navigation selected the nearest node 
+in the Saifee Park OSM road graph. Coordinates outside that extract were therefore routed against an unrelated local graph, so distant routes could fail or start from a misleading node.
 - Progress selected the nearest route vertex on every GPS update. Loops, dense geometry, and parallel segments could move the selected vertex backward or sideways.
 - Remaining distance was rebuilt from the selected vertex and then increased by a straight-line landmark-to-road offset. This mixed route and straight-line measurements, allowing distance to rise and disagree with route progress.
 - Turn guidance used the vertex after the nearest vertex and local geometry. A noisy vertex change could change the announced maneuver.
