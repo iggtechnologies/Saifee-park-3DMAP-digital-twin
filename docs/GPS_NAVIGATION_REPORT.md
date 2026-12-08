@@ -36,7 +36,9 @@ GraphHopper pedestrian Directions API. Its routing endpoint accepts a pedestrian
 
 `npm run build` passed (TypeScript and production bundle). `npm test` passed: 65 checks, including the Vercel function, mocked provider requests from Kandivali and Marol, provider failure and missing-key behavior, coordinate validation/order, segment progress, turn geometry, GPS noise, and arrival. The build reports the existing large Three.js chunk warning. Selenium browser suites passed: `python tests/e2e.py` (23/23) and `python tests/e2e_exterior.py` (16/16), including phone/tablet layout and no severe browser console errors. One screenshot capture timed out under software rendering; its related UI assertions still passed.
 
-The deployed Vercel endpoint was checked live. GET returned the expected `405` (POST only); the deployed frontend bundle contains the route API call, AR navigation, GPS loss handling, arrival state, and progress UI. Five real GraphHopper route requests returned routes to the Saifee Masjid target: Kandivali center 15.1 km, Kandivali railway station 13.9 km, Kandivali West Metro 16.1 km, Akurli Metro 12.5 km, and 72 Corp in Saki Naka 2.3 km. A Selenium WebDriver browser smoke test simulated the 72 Corp GPS point (±15 m), clicked Use GPS, selected Saifee Masjid, and reached active AR guidance; it showed 2,285 m remaining and a next turn in 444 m. The 72 Corp start used published RERA coordinates; Kandivali points used published area/station coordinates. These were remote route calculations, not physical GPS traces or field-verified walking routes. No real phone camera/GPS walk, compass, or AR field validation was performed.
+The deployed Vercel endpoint was checked live. GET returned the expected `405` (POST only); the deployed frontend bundle contains the route API call, AR navigation, GPS loss handling, arrival state, and progress UI. Five real GraphHopper route requests returned routes to the Saifee Masjid target: Kandivali center 15.1 km, Kandivali railway station 13.9 km, Kandivali West Metro 16.1 km, Akurli Metro 12.5 km, and 72 Corp in Saki Naka 2.3 km. A Selenium WebDriver browser smoke test simulated the 72 Corp GPS point (±15 m), clicked Use GPS, selected Saifee Masjid, and reached active AR guidance; it showed 2,285 m remaining and a next turn in 444 m. The 72 Corp start used published RERA coordinates; Kandivali points used published area/station coordinates. These were remote route calculations, not physical GPS traces or field-verified walking routes.
+
+The user later reported an on-site mobile navigation test and estimated the route, distance, and guidance were “about 98%” accurate in that session. This is a subjective, single-session report: no GPS trace or independent route/distance measurement was captured, so it is not a measured accuracy rate or a guarantee for other trips/devices.
 
 ## Remaining limitations
 
@@ -44,11 +46,11 @@ The deployed Vercel endpoint was checked live. GET returned the expected `405` (
 - The existing standard 3D route planner and Street Walk continue to use the local park graph and simulation. Long-range GPS routing is currently integrated into camera navigation only.
 - The 3D twin/search catalogue covers Saifee Park and nearby Marol, not Kandivali buildings. GPS starts in Kandivali can route to supported Saifee Park destinations, but the app cannot currently list/select every building in Kandivali as a destination.
 - Rerouting replaces the route with the provider response. The app has no separate persistent backend route-session state.
-- GPS filtering and progress logic need testing with real walking traces, including parallel streets and weak satellite reception.
+- GPS filtering and progress logic still need repeatable testing against recorded walking traces, including parallel streets and weak satellite reception.
 
 ## Real-world tests still required
 
 - Walk routes from Kandivali and Marol Naka Metro Station to supported Saifee Park destinations with the configured backend.
 - Compare route geometry and distance with observed walkable paths; test route deviation and recovery.
-- Check camera, location permission, accuracy changes, temporary GPS loss, compass behavior, and exit cleanup on iOS and Android.
+- Repeat camera, location permission, accuracy, temporary GPS loss, compass, and exit-cleanup checks across iOS and Android.
 - Confirm destination arrival at several GPS accuracy levels and verify against physical entrances.
