@@ -23,7 +23,8 @@ When deployed to Vercel using the included [`vercel.json`](../vercel.json):
 ### Option A: Vercel Frontend + Persistent Node Backend (Simplest, Keeps All Features)
 1. Deploy the frontend (`dist/`) to **Vercel**.
 2. Deploy `server/index.mjs` to a persistent Node host with a mounted volume (e.g., **Railway**, **Render**, **Fly.io**, or a VPS), optionally with Blender installed for `.usdz` conversion.
-3. Set `VITE_API_BASE_URL=https://your-api-host.example.com` in Vercel Project Environment Variables (consumed by `src/interior/api.ts`), and configure CORS on the API host for your Vercel domain.
+3. Set `VITE_API_BASE_URL=https://your-api-host.example.com` in Vercel Project Environment Variables (consumed by `src/interior/api.ts` and GPS route navigation), and configure `CORS_ORIGINS` on the API host to include your exact Vercel origin.
+4. Set `GRAPHHOPPER_API_KEY` only on the persistent Node backend. The `/api/navigation/route` endpoint uses it for pedestrian routes; without the key it reports routing as unavailable. The key is never sent to the browser.
 
 ### Option B: Serverless-Native Storage + Database
 If you want the backend to be fully serverless without a persistent Node server:

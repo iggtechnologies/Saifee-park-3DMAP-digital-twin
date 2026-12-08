@@ -16,6 +16,9 @@ import { createApi } from './api.mjs';
 import { send } from './lib/http.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// Local secrets live in the ignored server/.env file. Production hosts should set env vars directly.
+try { process.loadEnvFile(join(ROOT, 'server', '.env')); }
+catch (error) { if (error.code !== 'ENOENT') throw error; }
 const DIST = join(ROOT, 'dist');
 const DATA_DIR = resolve(process.env.DATA_DIR || join(ROOT, 'data', 'interiors'));
 const PORT = Number(process.env.PORT || 4173);
@@ -31,8 +34,21 @@ const STATIC_MIME = {
 export function startServer({ port = PORT, host = HOST, dataDir = DATA_DIR, dist = DIST } = {}) {
   const store = new Store(dataDir);
   const api = createApi(store);
+  const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean);
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.includes(origin)) {
+      res.setHeader('access-control-allow-origin', origin);
+      res.setHeader('vary', 'Origin');
+      res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+      res.setHeader('access-control-allow-headers', 'content-type, range');
+    }
+    if (req.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
+      if (origin && !allowedOrigins.includes(origin)) return send(res, 403, { error: 'Origin is not allowed.' });
+      res.writeHead(204);
+      return res.end();
+    }
     if (await api(req, res, url)) return;
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed.' });
     if (!existsSync(dist)) {

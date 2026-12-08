@@ -8,6 +8,10 @@ const ORIGIN_LON = 72.875916;
 const M_PER_LAT = 110690;
 const M_PER_LON = 111320 * Math.cos((ORIGIN_LAT * Math.PI) / 180);
 
+export function xzToLonLat(x: number, z: number): [number, number] {
+  return [ORIGIN_LON + x / M_PER_LON, ORIGIN_LAT - z / M_PER_LAT];
+}
+
 export function lonLatToXZ(lon: number, lat: number): [number, number] {
   return [(lon - ORIGIN_LON) * M_PER_LON, -(lat - ORIGIN_LAT) * M_PER_LAT];
 }

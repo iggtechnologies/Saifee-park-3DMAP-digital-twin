@@ -12,6 +12,9 @@ try {
   const raw = readFileSync('public/data/saifee_park_osm.geojson', 'utf8');
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => JSON.parse(raw) });
   const { loadOsmWorld } = await server.ssrLoadModule('/src/utils/osmLoader.ts');
+  const navigation = await server.ssrLoadModule('/src/utils/navigation.ts');
+  const { requestWalkingRoute } = await server.ssrLoadModule('/src/utils/routeProvider.ts');
+  const fixtureRoute = { nodeIds: [], points: [[0, 0], [10, 0], [10, 10]], totalDistanceMeters: 20, steps: [] };
   const w = await loadOsmWorld();
   const by = (re) => w.landmarks.filter((l) => re.test(l.name));
 
@@ -34,6 +37,22 @@ try {
 
   const mosque = by(/saifee masjid/i);
   check('Saifee Masjid is routable', mosque.length > 0 && mosque.every((l) => l.routing === 'routable'), mosque.map((l) => l.routing).join(','));
+
+  const onFirstLeg = navigation.matchRouteProgress([4, 1], fixtureRoute);
+  check('route matching projects GPS onto a segment', onFirstLeg?.segmentIndex === 0 && Math.abs(onFirstLeg.completedMeters - 4) < 0.01, JSON.stringify(onFirstLeg));
+  const later = navigation.matchRouteProgress([9, 0], fixtureRoute, onFirstLeg);
+  const noisyBackstep = navigation.matchRouteProgress([5, 0], fixtureRoute, later);
+  check('GPS noise cannot move matched progress backwards', Boolean(later && noisyBackstep && noisyBackstep.completedMeters >= later.completedMeters), `${later?.completedMeters} -> ${noisyBackstep?.completedMeters}`);
+  const turn = later && navigation.getNextRouteTurn(fixtureRoute, later);
+  check('route geometry gives a right-turn instruction', turn?.instruction === 'Turn right', turn?.instruction);
+  check('arrival uses remaining route and accuracy', Boolean(later && navigation.hasArrived({ ...later, remainingMeters: 0 }, 8)) && Boolean(later && !navigation.hasArrived({ ...later, remainingMeters: 100 }, 8)));
+  check('poor or invalid GPS accuracy cannot trigger arrival', Boolean(later && !navigation.hasArrived({ ...later, remainingMeters: 0 }, Number.NaN)));
+  const fetchBeforeRoute = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ points: [[72.875916, 19.11413], [72.876916, 19.11413]], totalDistanceMeters: 100, steps: [] }) });
+  try {
+    const externalRoute = await requestWalkingRoute({ latitude: 19.11, longitude: 72.87 }, { latitude: 19.11413, longitude: 72.876916 });
+    check('provider lon/lat geometry converts to scene metres in the correct order', Math.abs(externalRoute.points[0][0]) < 0.01 && Math.abs(externalRoute.points[0][1]) < 0.01 && externalRoute.points[1][0] > 100, JSON.stringify(externalRoute.points));
+  } finally { globalThis.fetch = fetchBeforeRoute; }
 
   // Every routable landmark must connect to the same network: a node it reaches must be in the largest component.
   const adj = new Map(w.roadNodes.map((n) => [n.id, []]));

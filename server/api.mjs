@@ -49,13 +49,58 @@ async function patchInterior(store, req, res, id) {
 
 /** Returns an async handler: resolves true when the request was an /api request and has been answered. */
 export function createApi(store) {
+  const routeRequests = new Map();
   return async function api(req, res, url) {
     if (!url.pathname.startsWith('/api/')) return false;
     try {
       const parts = url.pathname.split('/').filter(Boolean);
       const m = req.method;
       const [, resource, id, sub, file] = parts;
-      if (resource === 'health' && m === 'GET') {
+      if (resource === 'navigation' && id === 'route' && m === 'POST') {
+        const now = Date.now();
+        const client = req.socket?.remoteAddress ?? 'unknown';
+        const currentWindow = routeRequests.get(client);
+        if (currentWindow && now - currentWindow.startedAt < 60_000 && currentWindow.count >= 30) {
+          res.setHeader('retry-after', '60');
+          fail(res, 429, 'Too many route requests. Wait a minute and try again.');
+          return true;
+        }
+        routeRequests.set(client, currentWindow && now - currentWindow.startedAt < 60_000
+          ? { startedAt: currentWindow.startedAt, count: currentWindow.count + 1 }
+          : { startedAt: now, count: 1 });
+        const key = process.env.GRAPHHOPPER_API_KEY;
+        if (!key) { fail(res, 503, 'External walking routes are not configured on this server.'); return true; }
+        const body = await readJson(req);
+        const validPoint = (p) => p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && Math.abs(p.latitude) <= 85 && Math.abs(p.longitude) <= 180;
+        if (!validPoint(body.start) || !validPoint(body.destination)) { fail(res, 400, 'A valid start and destination are required.'); return true; }
+        const endpoint = new URL('https://graphhopper.com/api/1/route');
+        endpoint.searchParams.set('profile', 'foot');
+        endpoint.searchParams.set('points_encoded', 'false');
+        endpoint.searchParams.set('instructions', 'true');
+        endpoint.searchParams.set('locale', 'en');
+        endpoint.searchParams.set('key', key);
+        endpoint.searchParams.append('point', `${body.start.latitude},${body.start.longitude}`);
+        endpoint.searchParams.append('point', `${body.destination.latitude},${body.destination.longitude}`);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+        let upstream;
+        try { upstream = await fetch(endpoint, { signal: controller.signal }); }
+        finally { clearTimeout(timeout); }
+        if (!upstream.ok) { fail(res, upstream.status === 400 ? 422 : 502, 'The walking route provider could not calculate a route.'); return true; }
+        const payload = await upstream.json();
+        const path = payload.paths?.[0];
+        const coordinates = path?.points?.coordinates;
+        if (!Array.isArray(coordinates) || coordinates.length < 2 || !Number.isFinite(path.distance) || path.distance < 0) { fail(res, 502, 'The walking route provider returned no usable route.'); return true; }
+        const points = coordinates.map((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0], p[1]] : null);
+        if (points.some((p) => !p)) { fail(res, 502, 'The walking route provider returned invalid route geometry.'); return true; }
+        const steps = (path.instructions ?? []).map((step) => ({
+          instruction: typeof step.text === 'string' ? step.text : 'Continue',
+          streetName: typeof step.street_name === 'string' ? step.street_name : '',
+          distanceMeters: Number.isFinite(step.distance) && step.distance >= 0 ? step.distance : 0,
+        }));
+        send(res, 200, { points, totalDistanceMeters: path.distance, steps });
+        return true;
+      } else if (resource === 'health' && m === 'GET') {
         send(res, 200, { ok: true, version: 1, usdz: usdzSupport(), interiors: store.list().length });
       } else if (resource === 'system-specs' && m === 'GET') {
         const cpus = os.cpus();

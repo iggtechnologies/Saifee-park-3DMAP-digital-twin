@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
-const files = ['test-validation.mjs', 'test-import.mjs', 'test-persistence.mjs', 'test-routing.mjs'];
+const files = ['test-validation.mjs', 'test-import.mjs', 'test-persistence.mjs', 'test-routing.mjs', 'test-navigation-api.mjs'];
 const e2e = process.argv.includes('--e2e');
 
 let pass = 0;
