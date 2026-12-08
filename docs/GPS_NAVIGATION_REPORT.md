@@ -7,10 +7,12 @@
 - Remaining distance was rebuilt from the selected vertex and then increased by a straight-line landmark-to-road offset. This mixed route and straight-line measurements, allowing distance to rise and disagree with route progress.
 - Turn guidance used the vertex after the nearest vertex and local geometry. A noisy vertex change could change the announced maneuver.
 - The existing Vercel deployment is static-only and has no route API. No routing provider or protected API key was configured.
+- After the initial Node proxy was added, the Vercel deployment still had no function at `/api/navigation/route`, so the Vercel-hosted app could not reach that proxy.
 
 ## Files changed
 
 - `server/api.mjs`: protected GraphHopper route proxy with coordinate validation and explicit unavailable/error responses.
+- `api/navigation/route.js`: matching Vercel serverless endpoint so the current Vercel deployment can use its server-side `GRAPHHOPPER_API_KEY` without a separate Render service.
 - `server/index.mjs`: exact-origin CORS allowlist for separate frontend/backend hosting.
 - `src/utils/routeProvider.ts`: client for the server route endpoint.
 - `src/utils/osmLoader.ts`: conversion between the local scene coordinates and geographic coordinates.
@@ -32,11 +34,11 @@ GraphHopper pedestrian Directions API. Its routing endpoint accepts a pedestrian
 
 ## Tests performed
 
-`npm run build` passed (TypeScript and production bundle). `npm test` passed: 64 checks, including mocked provider requests from Kandivali and Marol, provider failure and missing-key behavior, coordinate validation/order, segment progress, turn geometry, GPS noise, and arrival. The build reports the existing large Three.js chunk warning. No live GraphHopper request was made because this workspace has no configured provider key. The browser end-to-end suite could not start because Selenium reported `NoSuchDriverException`; no mobile device, camera, GPS walk, or AR field validation was performed.
+`npm run build` passed (TypeScript and production bundle). `npm test` passed: 65 checks, including the Vercel function, mocked provider requests from Kandivali and Marol, provider failure and missing-key behavior, coordinate validation/order, segment progress, turn geometry, GPS noise, and arrival. The build reports the existing large Three.js chunk warning. No live GraphHopper request was made. The browser end-to-end suite could not start because Selenium reported `NoSuchDriverException`; no mobile device, camera, GPS walk, or AR field validation was performed.
 
 ## Remaining limitations
 
-- Configure `GRAPHHOPPER_API_KEY` on the Node server. Set `CORS_ORIGINS` to the exact frontend origin and `VITE_API_BASE_URL` to the backend URL for separate hosting. Vercel's included configuration only serves the static frontend and does not supply this API route.
+- On Vercel, set `GRAPHHOPPER_API_KEY` in the Vercel project environment and redeploy; the new `/api/navigation/route` function runs on the same domain, so `VITE_API_BASE_URL` can stay empty and CORS is not needed. For a separate Node backend, configure the key there and set `VITE_API_BASE_URL`/`CORS_ORIGINS` as described below.
 - The existing standard 3D route planner and Street Walk continue to use the local park graph and simulation. Long-range GPS routing is currently integrated into camera navigation only.
 - Rerouting replaces the route with the provider response. The app has no separate persistent backend route-session state.
 - GPS filtering and progress logic need testing with real walking traces, including parallel streets and weak satellite reception.

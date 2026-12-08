@@ -7,6 +7,7 @@ When deployed to Vercel using the included [`vercel.json`](../vercel.json):
 
 - Exterior 3D map, OpenStreetMap GeoJSON (`public/references/export.geojson`), procedural buildings, trees, and street props all run 100% client-side.
 - Building search, category filters, A\* road-network routing, Street Walk mode, and responsive mobile/tablet/desktop layouts work with zero backend.
+- GPS camera navigation uses the Vercel Function at `/api/navigation/route`. Set `GRAPHHOPPER_API_KEY` in the Vercel project settings and redeploy; this route function needs no separate Render service.
 - When no interior backend is reachable, `/api/health` returns `404` and the Interiors panel gracefully displays the offline notice without affecting the 3D map.
 
 ## 2. Why the Current Interior Backend Cannot Run Directly on Vercel Serverless
@@ -25,6 +26,8 @@ When deployed to Vercel using the included [`vercel.json`](../vercel.json):
 2. Deploy `server/index.mjs` to a persistent Node host with a mounted volume (e.g., **Railway**, **Render**, **Fly.io**, or a VPS), optionally with Blender installed for `.usdz` conversion.
 3. Set `VITE_API_BASE_URL=https://your-api-host.example.com` in Vercel Project Environment Variables (consumed by `src/interior/api.ts` and GPS route navigation), and configure `CORS_ORIGINS` on the API host to include your exact Vercel origin.
 4. Set `GRAPHHOPPER_API_KEY` only on the persistent Node backend. The `/api/navigation/route` endpoint uses it for pedestrian routes; without the key it reports routing as unavailable. The key is never sent to the browser.
+
+If Vercel hosts the frontend and only GPS navigation needs an API, use the included Vercel Function instead of deploying a separate Node backend: set `GRAPHHOPPER_API_KEY` in Vercel, keep `VITE_API_BASE_URL` empty, and redeploy. A persistent Node host is still needed for the existing interior upload/storage API.
 
 ### Option B: Serverless-Native Storage + Database
 If you want the backend to be fully serverless without a persistent Node server:
