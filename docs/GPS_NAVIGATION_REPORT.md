@@ -34,12 +34,15 @@ GraphHopper pedestrian Directions API. Its routing endpoint accepts a pedestrian
 
 ## Tests performed
 
-`npm run build` passed (TypeScript and production bundle). `npm test` passed: 65 checks, including the Vercel function, mocked provider requests from Kandivali and Marol, provider failure and missing-key behavior, coordinate validation/order, segment progress, turn geometry, GPS noise, and arrival. The build reports the existing large Three.js chunk warning. No live GraphHopper request was made. The browser end-to-end suite could not start because Selenium reported `NoSuchDriverException`; no mobile device, camera, GPS walk, or AR field validation was performed.
+`npm run build` passed (TypeScript and production bundle). `npm test` passed: 65 checks, including the Vercel function, mocked provider requests from Kandivali and Marol, provider failure and missing-key behavior, coordinate validation/order, segment progress, turn geometry, GPS noise, and arrival. The build reports the existing large Three.js chunk warning.
+
+The deployed Vercel endpoint was also checked live. GET returned the expected `405` (POST only); the deployed frontend bundle contains the route API call, AR navigation, GPS loss handling, arrival state, and progress UI. Five real GraphHopper route requests returned routes to the Saifee Masjid target: Kandivali center 15.1 km, Kandivali railway station 13.9 km, Kandivali West Metro 16.1 km, Akurli Metro 12.5 km, and 72 Corp in Saki Naka 2.3 km. The 72 Corp start used published RERA coordinates; Kandivali points used published area/station coordinates. These were remote route calculations, not GPS traces or field-verified walking routes. The browser end-to-end suite could not start because Selenium reported `NoSuchDriverException`; no phone camera, live GPS walk, or AR field validation was performed.
 
 ## Remaining limitations
 
 - On Vercel, set `GRAPHHOPPER_API_KEY` in the Vercel project environment and redeploy; the new `/api/navigation/route` function runs on the same domain, so `VITE_API_BASE_URL` can stay empty and CORS is not needed. For a separate Node backend, configure the key there and set `VITE_API_BASE_URL`/`CORS_ORIGINS` as described below.
 - The existing standard 3D route planner and Street Walk continue to use the local park graph and simulation. Long-range GPS routing is currently integrated into camera navigation only.
+- The 3D twin/search catalogue covers Saifee Park and nearby Marol, not Kandivali buildings. GPS starts in Kandivali can route to supported Saifee Park destinations, but the app cannot currently list/select every building in Kandivali as a destination.
 - Rerouting replaces the route with the provider response. The app has no separate persistent backend route-session state.
 - GPS filtering and progress logic need testing with real walking traces, including parallel streets and weak satellite reception.
 
