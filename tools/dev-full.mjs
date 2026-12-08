@@ -2,7 +2,6 @@
 import { spawn } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const run = (cmd, args, shell = false) => spawn(cmd, args, { cwd: root, stdio: 'inherit', shell });
 const api = run(process.execPath, ['server/index.mjs']);
