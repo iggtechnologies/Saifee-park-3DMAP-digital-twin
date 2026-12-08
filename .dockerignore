@@ -1,0 +1,17 @@
+.git/
+node_modules/
+dist/
+screenshots/
+tests/
+docs/
+server/.tmp/
+server/.env
+.env
+.env.*
+*.log
+*.blend
+*.blend1
+tools/
+claude-tools/
+references/
+data/interiors/

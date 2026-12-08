@@ -1,0 +1,6 @@
+docker build -t saifee-park:latest .
+docker run -d --name saifee-park -p 4173:4173 --env-file server/.env -v saifee-interiors:/app/data/interiors --restart unless-stopped saifee-park:latest
+Invoke-RestMethod http://localhost:4173/api/health
+Start-Process http://localhost:4173
+docker logs saifee-park
+docker stop saifee-park
