@@ -1,5 +1,4 @@
 """Summarise references/export.geojson: named features in local metres (origin = Saifee Masjid anchor).
-
 Local frame matches src/utils/osmLoader.ts: x = east, z = south (z = -north).
 """
 import json
