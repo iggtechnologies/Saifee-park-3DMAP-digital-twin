@@ -149,6 +149,9 @@ const SatelliteTile = memo(function SatelliteTile({
         transparent
         opacity={opacity}
         depthWrite={false}
+        polygonOffset
+        polygonOffsetFactor={-1}
+        polygonOffsetUnits={-1}
       />
     </mesh>
   );
