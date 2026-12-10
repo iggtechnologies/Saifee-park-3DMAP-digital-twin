@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Footprints, Globe, MousePointerClick, Sparkles } from 'lucide-react';
 import { CameraNavigation } from './components/ui/CameraNavigation';
-import { CameraNavigationSetup, type PhoneStartPosition } from './components/ui/CameraNavigationSetup';
+import {
+  CameraNavigationSetup,
+  NEARBY_CLINIC_OPTION,
+  NEARBY_HOSPITAL_OPTION,
+  type PhoneStartPosition,
+} from './components/ui/CameraNavigationSetup';
 import { MobileStreetWalkControls } from './components/ui/MobileStreetWalkControls';
 import { BUILDINGS } from './data/buildings';
 import { LANDMARKS } from './data/landmarks';
@@ -103,6 +108,7 @@ export function App() {
   const [cameraNavigationRoute, setCameraNavigationRoute] = useState<RouteResult | null>(null);
   const [dynamicLandmarks, setDynamicLandmarks] = useState<Landmark[]>([]);
   const [cameraSetupOpen, setCameraSetupOpen] = useState(false);
+  const [cameraSetupInitialDest, setCameraSetupInitialDest] = useState('');
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   const [aerialCommand, setAerialCommand] = useState<AerialCameraCommand | null>(
@@ -601,8 +607,11 @@ export function App() {
       {cameraSetupOpen && (
         <CameraNavigationSetup
           landmarks={activeLandmarks}
-          initialDestinationId={routeDestId || selectedId || ''}
-          onClose={() => setCameraSetupOpen(false)}
+          initialDestinationId={cameraSetupInitialDest || routeDestId || selectedId || ''}
+          onClose={() => {
+            setCameraSetupOpen(false);
+            setCameraSetupInitialDest('');
+          }}
           onStart={(destination, start, stream, precomputedRoute) => {
             if (destination.id.startsWith('osm-')) {
               setDynamicLandmarks((prev) =>
@@ -642,7 +651,16 @@ export function App() {
         onChangeQualityPref={setQualityPref}
       />
 
-      <ContactsModal open={contactsOpen} onClose={() => setContactsOpen(false)} />
+      <ContactsModal
+        open={contactsOpen}
+        onClose={() => setContactsOpen(false)}
+        onNavigateMedical={(category) => {
+          setCameraSetupInitialDest(
+            category === 'hospital' ? NEARBY_HOSPITAL_OPTION : NEARBY_CLINIC_OPTION,
+          );
+          setCameraSetupOpen(true);
+        }}
+      />
 
       {libraryOpen && (
         <InteriorLibrary

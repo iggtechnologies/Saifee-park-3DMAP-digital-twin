@@ -43,7 +43,11 @@ export function CameraNavigationSetup({
 }: CameraNavigationSetupProps) {
   const routable = landmarks.filter((landmark) => !landmark.routing || landmark.routing === 'routable');
   const [destinationId, setDestinationId] = useState(
-    routable.some((landmark) => landmark.id === initialDestinationId) ? initialDestinationId : '',
+    initialDestinationId === NEARBY_HOSPITAL_OPTION ||
+      initialDestinationId === NEARBY_CLINIC_OPTION ||
+      routable.some((landmark) => landmark.id === initialDestinationId)
+      ? initialDestinationId
+      : '',
   );
   const [start, setStart] = useState<PhoneStartPosition | null>(null);
   const [loadingLocation, setLoadingLocation] = useState(false);
