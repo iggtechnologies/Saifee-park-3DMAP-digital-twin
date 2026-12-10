@@ -18,4 +18,6 @@ export const CONTACT_DIRECTORY: ContactEntry[] = [
   { category: 'Donation Support', personName: 'Dummy Name', contact: 'Dummy Contact' },
   { category: 'Emergency Support', personName: 'Dummy Name', contact: 'Dummy Contact' },
   { category: 'Helpline', personName: 'Dummy Name', contact: 'Dummy Contact' },
+  { category: 'Nearby Hospital', personName: 'Dummy Name', contact: 'Dummy Contact' },
+  { category: 'Nearby Clinic', personName: 'Dummy Name', contact: 'Dummy Contact' },
 ];
