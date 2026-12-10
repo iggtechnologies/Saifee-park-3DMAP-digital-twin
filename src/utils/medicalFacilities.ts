@@ -35,6 +35,7 @@ interface OverpassElement {
 
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
 
@@ -126,15 +127,25 @@ export async function fetchNearbyMedicalFacilities(
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded;charset=UTF-8',
+          accept: 'application/json',
+        },
         body: `data=${encodeURIComponent(query)}`,
         signal: controller.signal,
       });
       if (!res.ok) {
         throw new Error(`Overpass API returned ${res.status}`);
       }
-      const data = (await res.json()) as { elements?: OverpassElement[] };
-      const elements = Array.isArray(data.elements) ? data.elements : [];
+      const rawText = await res.text();
+      if (!rawText.trim().startsWith('{')) {
+        throw new Error('Overpass API returned non-JSON response (XML/busy).');
+      }
+      const data = JSON.parse(rawText) as { elements?: OverpassElement[]; remark?: string };
+      if (!Array.isArray(data.elements)) {
+        throw new Error(data.remark || 'Overpass API returned no elements.');
+      }
+      const elements = data.elements;
       const dedup = new Map<string, MedicalFacility>();
       for (const el of elements) {
         const parsed = parseOverpassElement(el, category);
@@ -158,7 +169,11 @@ export async function fetchNearbyMedicalFacilities(
     }
   }
 
-  throw lastError ?? new Error('Unable to reach OpenStreetMap Overpass API.');
+  throw new Error(
+    lastError?.message.includes('non-JSON') || lastError?.message.includes('XML')
+      ? 'OpenStreetMap Overpass service is temporarily busy. Please try again in a few seconds.'
+      : lastError?.message || 'Unable to reach OpenStreetMap Overpass API.',
+  );
 }
 
 /**
