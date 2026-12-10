@@ -9,6 +9,7 @@ import type {
   CameraMode,
   Landmark,
   LayerVisibility,
+  RouteResult,
 } from './types/map';
 import { loadOsmWorld, type OsmWorldData } from './utils/osmLoader';
 import { setOsmColliders } from './utils/collision';
@@ -99,6 +100,8 @@ export function App() {
   const [cameraNavigationDestination, setCameraNavigationDestination] = useState<Landmark | null>(null);
   const [cameraNavigationStart, setCameraNavigationStart] = useState<PhoneStartPosition | null>(null);
   const [cameraNavigationStream, setCameraNavigationStream] = useState<MediaStream | null>(null);
+  const [cameraNavigationRoute, setCameraNavigationRoute] = useState<RouteResult | null>(null);
+  const [dynamicLandmarks, setDynamicLandmarks] = useState<Landmark[]>([]);
   const [cameraSetupOpen, setCameraSetupOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
@@ -202,7 +205,10 @@ export function App() {
     };
   }, []);
 
-  const activeLandmarks = osmWorld?.landmarks ?? LANDMARKS;
+  const activeLandmarks = useMemo(
+    () => (dynamicLandmarks.length > 0 ? [...(osmWorld?.landmarks ?? LANDMARKS), ...dynamicLandmarks] : osmWorld?.landmarks ?? LANDMARKS),
+    [osmWorld, dynamicLandmarks],
+  );
   const currentRoadNodeId = useMemo(
     () => findNearestNodeId(playerPos[0], playerPos[1]),
     [playerPos],
@@ -577,18 +583,39 @@ export function App() {
         </button>
       )}
       {cameraNavigationDestination && (
-        cameraNavigationStart && cameraNavigationStream && <CameraNavigation destination={cameraNavigationDestination} startPosition={cameraNavigationStart} initialStream={cameraNavigationStream} onClose={() => { setCameraNavigationDestination(null); setCameraNavigationStart(null); setCameraNavigationStream(null); }} />
+        cameraNavigationStart && cameraNavigationStream && (
+          <CameraNavigation
+            destination={cameraNavigationDestination}
+            startPosition={cameraNavigationStart}
+            initialStream={cameraNavigationStream}
+            initialRoute={cameraNavigationRoute}
+            onClose={() => {
+              setCameraNavigationDestination(null);
+              setCameraNavigationStart(null);
+              setCameraNavigationStream(null);
+              setCameraNavigationRoute(null);
+            }}
+          />
+        )
       )}
       {cameraSetupOpen && (
         <CameraNavigationSetup
           landmarks={activeLandmarks}
           initialDestinationId={routeDestId || selectedId || ''}
           onClose={() => setCameraSetupOpen(false)}
-          onStart={(destination, start, stream) => {
-            setRouteDestId(destination.id);
+          onStart={(destination, start, stream, precomputedRoute) => {
+            if (destination.id.startsWith('osm-')) {
+              setDynamicLandmarks((prev) =>
+                prev.some((l) => l.id === destination.id) ? prev : [...prev, destination],
+              );
+            }
+            if (destination.routing !== 'no-road-link') {
+              setRouteDestId(destination.id);
+            }
             setCameraNavigationDestination(destination);
             setCameraNavigationStart(start);
             setCameraNavigationStream(stream);
+            setCameraNavigationRoute(precomputedRoute ?? null);
             setCameraSetupOpen(false);
           }}
         />

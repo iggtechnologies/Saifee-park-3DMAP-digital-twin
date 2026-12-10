@@ -10,6 +10,7 @@ interface CameraNavigationProps {
   destination: Landmark;
   startPosition: PhoneStartPosition;
   initialStream: MediaStream;
+  initialRoute?: RouteResult | null;
   onClose: () => void;
 }
 
@@ -17,7 +18,7 @@ interface Fix { x: number; z: number; accuracy: number; }
 
 const distance = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-export function CameraNavigation({ destination, startPosition, initialStream, onClose }: CameraNavigationProps) {
+export function CameraNavigation({ destination, startPosition, initialStream, initialRoute, onClose }: CameraNavigationProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const watchRef = useRef<number | null>(null);
@@ -70,7 +71,7 @@ export function CameraNavigation({ destination, startPosition, initialStream, on
       const [destinationLongitude, destinationLatitude] = xzToLonLat(destination.position[0], destination.position[2]);
       let firstRoute: RouteResult;
       try {
-        firstRoute = await requestWalkingRoute({ latitude: startPosition.latitude, longitude: startPosition.longitude }, { latitude: destinationLatitude, longitude: destinationLongitude });
+        firstRoute = initialRoute ?? await requestWalkingRoute({ latitude: startPosition.latitude, longitude: startPosition.longitude }, { latitude: destinationLatitude, longitude: destinationLongitude });
       } catch (routeError) {
         providedStream.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
