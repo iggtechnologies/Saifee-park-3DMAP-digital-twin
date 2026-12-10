@@ -76,6 +76,7 @@ interface SaifeeParkSceneProps {
   saifeeMasjidId: string;
   cameraMode: CameraMode;
   layers: LayerVisibility;
+  hideLabels?: boolean;
   selectedId: string | null;
   activeRoute: RouteResult | null;
   quality: QualitySettings;
@@ -103,6 +104,7 @@ export function SaifeeParkScene({
   saifeeMasjidId,
   cameraMode,
   layers,
+  hideLabels = false,
   selectedId,
   activeRoute,
   quality,
@@ -161,6 +163,7 @@ export function SaifeeParkScene({
             <OsmNeighborhood3D
               world={osmWorld}
               layers={layers}
+              hideLabels={hideLabels}
               selectedId={selectedId}
               cameraMode={cameraMode}
               activeRoute={activeRoute}
@@ -182,7 +185,7 @@ export function SaifeeParkScene({
           {(osmWorld || osmFailed) && (
           <HeroLandmarks
             visible={layers.landmarks}
-            showLabels={layers.landmarks}
+            showLabels={layers.landmarks && !hideLabels}
             selectedId={selectedId}
             cameraMode={cameraMode}
             saifeeMasjidId={saifeeMasjidId}

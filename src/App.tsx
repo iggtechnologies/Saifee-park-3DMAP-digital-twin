@@ -514,6 +514,14 @@ export function App() {
     }
   };
 
+  const overlayOpen =
+    contactsOpen ||
+    libraryOpen ||
+    uploadOpen ||
+    Boolean(viewing) ||
+    cameraSetupOpen ||
+    Boolean(cameraNavigationDestination);
+
   return (
     <div ref={containerRef} className="relative w-screen h-dvh overflow-hidden bg-slate-950">
       <SaifeeParkScene
@@ -522,6 +530,7 @@ export function App() {
         saifeeMasjidId={saifeeMasjidId}
         cameraMode={cameraMode}
         layers={layers}
+        hideLabels={overlayOpen}
         selectedId={selectedId}
         activeRoute={activeRoute}
         quality={quality}

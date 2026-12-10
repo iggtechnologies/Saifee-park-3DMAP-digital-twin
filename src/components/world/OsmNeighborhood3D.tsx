@@ -35,6 +35,7 @@ function computeActiveChunks(
 interface OsmNeighborhood3DProps {
   world: OsmWorldData;
   layers: LayerVisibility;
+  hideLabels?: boolean;
   selectedId: string | null;
   cameraMode: CameraMode;
   activeRoute: RouteResult | null;
@@ -46,6 +47,7 @@ interface OsmNeighborhood3DProps {
 export function OsmNeighborhood3D({
   world,
   layers,
+  hideLabels = false,
   selectedId,
   cameraMode,
   activeRoute,
@@ -198,6 +200,7 @@ export function OsmNeighborhood3D({
 
       {/* Named OSM Landmarks Labels in Aerial Mode */}
       {cameraMode === 'aerial' &&
+        !hideLabels &&
         namedLandmarks
           .filter((lm) => (lm.category === 'mohalla' ? layers.areaLabels : layers.landmarks))
           .map((lm) => (

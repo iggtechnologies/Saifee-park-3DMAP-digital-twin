@@ -80,7 +80,7 @@ export function DomLabel({ position, text, sub, className, subClassName, distanc
       scale = distanceFactor / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(dist, 1));
     }
     o.style.display = 'block';
-    o.style.zIndex = String(Math.max(0, Math.round(1000 - tmp.z * 500)));
+    o.style.zIndex = String(Math.max(1, Math.min(19, Math.round(10 - tmp.z * 9))));
     o.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
     i.style.transform = `scale(${scale})`;
   });
