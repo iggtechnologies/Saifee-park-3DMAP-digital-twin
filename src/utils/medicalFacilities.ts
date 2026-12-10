@@ -39,6 +39,93 @@ const OVERPASS_ENDPOINTS = [
   'https://overpass.kumi.systems/api/interpreter',
 ];
 
+interface GeoJsonFeature {
+  id?: string | number;
+  properties?: Record<string, string | number | undefined>;
+  geometry?: { type: string; coordinates: unknown };
+}
+
+function extractCenter(geometry: GeoJsonFeature['geometry']): [number, number] | null {
+  if (!geometry) return null;
+  if (geometry.type === 'Point' && Array.isArray(geometry.coordinates)) {
+    const [lon, lat] = geometry.coordinates as number[];
+    return Number.isFinite(lat) && Number.isFinite(lon) ? [lat, lon] : null;
+  }
+  const ring =
+    geometry.type === 'Polygon'
+      ? (geometry.coordinates as number[][][])?.[0]
+      : geometry.type === 'MultiPolygon'
+        ? (geometry.coordinates as number[][][][])?.[0]?.[0]
+        : null;
+  if (!Array.isArray(ring) || ring.length === 0) return null;
+  let sumLat = 0;
+  let sumLon = 0;
+  let count = 0;
+  for (const pt of ring) {
+    if (Array.isArray(pt) && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
+      sumLon += pt[0];
+      sumLat += pt[1];
+      count++;
+    }
+  }
+  return count > 0 ? [sumLat / count, sumLon / count] : null;
+}
+
+async function fetchLocalOsmFallback(
+  lat: number,
+  lon: number,
+  category: MedicalCategory,
+  radiusMeters: number,
+  signal?: AbortSignal,
+): Promise<MedicalFacility[]> {
+  const res = await fetch('/data/saifee_park_osm.geojson', { signal });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { features?: GeoJsonFeature[] };
+  const features = Array.isArray(data.features) ? data.features : [];
+  const tag = category === 'hospital' ? 'hospital' : 'clinic';
+  const out: MedicalFacility[] = [];
+
+  for (const feat of features) {
+    const props = feat.properties ?? {};
+    if (props.amenity !== tag && props.healthcare !== tag) continue;
+    const center = extractCenter(feat.geometry);
+    if (!center) continue;
+    const [fLat, fLon] = center;
+    if (haversineMeters(lat, lon, fLat, fLon) > radiusMeters) continue;
+
+    const rawId = String(feat.id ?? props['@id'] ?? `local-${out.length}`);
+    const [osmTypeRaw, osmIdRaw] = rawId.includes('/') ? rawId.split('/') : ['node', rawId];
+    const osmType: 'node' | 'way' | 'relation' =
+      osmTypeRaw === 'way' || osmTypeRaw === 'relation' ? osmTypeRaw : 'node';
+    const osmId = Number(osmIdRaw) || out.length + 1;
+    const name =
+      String(props.name ?? props['name:en'] ?? '').trim() ||
+      (category === 'hospital' ? 'Unnamed Hospital' : 'Unnamed Clinic');
+    const contact =
+      String(props.phone ?? props['contact:phone'] ?? props['contact:mobile'] ?? '').trim() ||
+      'Contact unavailable';
+    const address = formatAddress(props as Record<string, string | undefined>);
+
+    out.push({
+      id: `osm-${osmType}-${osmId}`,
+      osmId,
+      osmType,
+      category,
+      name,
+      latitude: fLat,
+      longitude: fLon,
+      contact,
+      address,
+    });
+  }
+
+  return out.sort(
+    (a, b) =>
+      haversineMeters(lat, lon, a.latitude, a.longitude) -
+      haversineMeters(lat, lon, b.latitude, b.longitude),
+  );
+}
+
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const facilityCache = new Map<string, { timestamp: number; items: MedicalFacility[] }>();
 
@@ -122,14 +209,13 @@ export async function fetchNearbyMedicalFacilities(
     const controller = new AbortController();
     const onAbort = () => controller.abort();
     signal?.addEventListener('abort', onAbort, { once: true });
-    const timer = setTimeout(() => controller.abort(), 12000);
+    const timer = setTimeout(() => controller.abort(), 7000);
 
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: {
-          'content-type': 'application/x-www-form-urlencoded;charset=UTF-8',
-          accept: 'application/json',
+          'content-type': 'application/x-www-form-urlencoded',
         },
         body: `data=${encodeURIComponent(query)}`,
         signal: controller.signal,
@@ -141,9 +227,9 @@ export async function fetchNearbyMedicalFacilities(
       if (!rawText.trim().startsWith('{')) {
         throw new Error('Overpass API returned non-JSON response (XML/busy).');
       }
-      const data = JSON.parse(rawText) as { elements?: OverpassElement[]; remark?: string };
+      const data = JSON.parse(rawText) as { elements?: OverpassElement[]; error?: string; remark?: string };
       if (!Array.isArray(data.elements)) {
-        throw new Error(data.remark || 'Overpass API returned no elements.');
+        throw new Error(data.error || data.remark || 'Overpass API returned no elements.');
       }
       const elements = data.elements;
       const dedup = new Map<string, MedicalFacility>();
@@ -167,6 +253,14 @@ export async function fetchNearbyMedicalFacilities(
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
     }
+  }
+
+  const localFallback = await fetchLocalOsmFallback(lat, lon, category, radiusMeters, signal).catch(
+    () => [] as MedicalFacility[],
+  );
+  if (localFallback.length > 0) {
+    facilityCache.set(cacheKey, { timestamp: Date.now(), items: localFallback });
+    return localFallback;
   }
 
   throw new Error(
