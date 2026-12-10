@@ -37,6 +37,7 @@ import {
   type SelectedPlaceInfo,
 } from './components/ui/LandmarkInfoCard';
 import { MapControls } from './components/ui/MapControls';
+import { ContactsModal } from './components/ui/ContactsModal';
 import { Minimap } from './components/ui/Minimap';
 import { useInteriors } from './interior/useInteriors';
 import { InteriorLibrary } from './interior/InteriorLibrary';
@@ -129,6 +130,7 @@ export function App() {
   const interiorLib = useInteriors();
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [contactsOpen, setContactsOpen] = useState(false);
   const [viewing, setViewing] = useState<{ buildingId: string; initialId?: string } | null>(null);
 
   const [minimapVisible, setMinimapVisible] = useState(true);
@@ -589,6 +591,8 @@ export function App() {
         layers={layers}
         onSetCameraMode={handleSetCameraMode}
         onStartArNavigation={() => setCameraSetupOpen(true)}
+        onOpenContacts={() => setContactsOpen(true)}
+        contactsOpen={contactsOpen}
         onResetAerial={handleResetAerial}
         onZoomIn={() => setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })}
         onZoomOut={() => setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })}
@@ -601,6 +605,8 @@ export function App() {
         hardwareSpecs={hardwareSpecs}
         onChangeQualityPref={setQualityPref}
       />
+
+      <ContactsModal open={contactsOpen} onClose={() => setContactsOpen(false)} />
 
       {libraryOpen && (
         <InteriorLibrary

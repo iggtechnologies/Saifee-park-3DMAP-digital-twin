@@ -9,6 +9,7 @@ import {
   HelpCircle,
   Layers,
   Minus,
+  Phone,
   Plus,
   RotateCcw,
   X,
@@ -22,6 +23,8 @@ interface MapControlsProps {
   layers: LayerVisibility;
   onSetCameraMode: (mode: CameraMode) => void;
   onStartArNavigation: () => void;
+  onOpenContacts: () => void;
+  contactsOpen?: boolean;
   onResetAerial: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -53,6 +56,8 @@ export function MapControls({
   layers,
   onSetCameraMode,
   onStartArNavigation,
+  onOpenContacts,
+  contactsOpen,
   onResetAerial,
   onZoomIn,
   onZoomOut,
@@ -71,8 +76,8 @@ export function MapControls({
   return (
     <>
       {/* Top-Right Mode Switcher + Layers + Help */}
-      <div className="fixed top-[106px] right-2.5 md:top-4 md:right-4 z-30 flex items-center gap-1.5 md:gap-2">
-        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/70 rounded-xl p-1 shadow-xl flex items-center gap-1">
+      <div className="fixed top-[106px] right-2.5 md:top-4 md:right-4 z-30 flex flex-wrap justify-end items-center gap-1.5 md:gap-2 max-w-[calc(100vw-1.25rem)]">
+        <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/70 rounded-xl p-1 shadow-xl flex flex-wrap items-center gap-1">
           <button
             onClick={() => onSetCameraMode('aerial')}
             className={`px-2.5 md:px-3 py-1.5 rounded-lg text-[11px] md:text-xs font-semibold flex items-center gap-1.5 transition-colors ${
@@ -103,6 +108,20 @@ export function MapControls({
           >
             <Camera className="w-3.5 h-3.5" />
             <span>AR Nav</span>
+          </button>
+          <button
+            onClick={onOpenContacts}
+            title="Contacts directory"
+            aria-label="Contacts"
+            data-testid="contacts-tab"
+            className={`px-2.5 md:px-3 py-1.5 rounded-lg text-[11px] md:text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              contactsOpen
+                ? 'bg-sky-600 text-white shadow'
+                : 'text-slate-200 hover:text-white hover:bg-slate-800'
+            }`}
+          >
+            <Phone className="w-3.5 h-3.5" />
+            <span>Contacts</span>
           </button>
         </div>
 
