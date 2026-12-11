@@ -11,6 +11,7 @@ interface CameraNavigationProps {
   startPosition: PhoneStartPosition;
   initialStream: MediaStream;
   initialRoute?: RouteResult | null;
+  onPositionChange?: (x: number, z: number) => void;
   onClose: () => void;
 }
 
@@ -18,7 +19,7 @@ interface Fix { x: number; z: number; accuracy: number; }
 
 const distance = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-export function CameraNavigation({ destination, startPosition, initialStream, initialRoute, onClose }: CameraNavigationProps) {
+export function CameraNavigation({ destination, startPosition, initialStream, initialRoute, onPositionChange, onClose }: CameraNavigationProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const watchRef = useRef<number | null>(null);
@@ -88,6 +89,7 @@ export function CameraNavigation({ destination, startPosition, initialStream, in
       matchRef.current = null;
       setRoute(firstRoute);
       setFix(firstFix);
+      onPositionChange?.(firstFix.x, firstFix.z);
       watchRef.current = navigator.geolocation.watchPosition((position) => {
         if (!mountedRef.current) return;
         const accuracy = position.coords.accuracy;
@@ -95,6 +97,7 @@ export function CameraNavigation({ destination, startPosition, initialStream, in
         if (accuracy > 45) { setStatus(`GPS accuracy is ±${Math.round(accuracy)} m. Waiting for a steadier fix…`); return; }
         if (!Number.isFinite(position.coords.latitude) || !Number.isFinite(position.coords.longitude)) { setStatus('GPS coordinates are unavailable. Waiting for a valid location fix…'); return; }
         const [x, z] = lonLatToXZ(position.coords.longitude, position.coords.latitude);
+        onPositionChange?.(x, z);
         const now = position.timestamp || Date.now();
         const previous = lastFixRef.current;
         const elapsed = previous ? Math.max(1, (now - previous.time) / 1000) : 0;

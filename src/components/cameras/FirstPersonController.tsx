@@ -14,6 +14,7 @@ const GRAVITY = -16.0;
 
 interface FirstPersonControllerProps {
   enabled: boolean;
+  paused?: boolean;
   landmarks?: Landmark[];
   spawnPosition: [number, number, number];
   spawnHeadingDeg: number;
@@ -29,6 +30,7 @@ interface FirstPersonControllerProps {
 
 export function FirstPersonController({
   enabled,
+  paused = false,
   landmarks = LANDMARKS,
   spawnPosition,
   spawnHeadingDeg,
@@ -60,7 +62,7 @@ export function FirstPersonController({
     const [sx, , sz] = spawnPosition;
     const [safeX, safeZ] = resolvePlayerCollision(sx, sz);
     camera.position.set(safeX, EYE_HEIGHT, safeZ);
-    camera.rotation.set(0, THREE.MathUtils.degToRad(spawnHeadingDeg), 0, 'YXZ');
+    camera.rotation.set(0, -THREE.MathUtils.degToRad(spawnHeadingDeg), 0, 'YXZ');
     velocityRef.current.set(0, 0, 0);
     verticalVelRef.current = 0;
     isGroundedRef.current = true;
@@ -68,7 +70,7 @@ export function FirstPersonController({
   }, [enabled, spawnSignal, spawnPosition, spawnHeadingDeg, camera, onPlayerMove]);
 
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || paused) {
       keysRef.current.clear();
       return;
     }
@@ -97,10 +99,10 @@ export function FirstPersonController({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [enabled, isPointerLocked, onInteractLandmark]);
+  }, [enabled, paused, isPointerLocked, onInteractLandmark]);
 
   useFrame((state, delta) => {
-    if (!enabled) return;
+    if (!enabled || paused) return;
     const dt = Math.min(delta, 0.05);
 
     camera.rotation.y -= touchLookRef.current.x * 0.004;
