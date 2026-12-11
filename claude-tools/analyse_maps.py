@@ -4,7 +4,6 @@ import base64
 from pathlib import Path
 from dotenv import load_dotenv
 from anthropic import Anthropic
-
 # Path
 BASE_DIR = Path(__file__).resolve().parent
 ROOT = BASE_DIR.parent
