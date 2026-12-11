@@ -125,7 +125,7 @@ export function VisitorJourneyStory({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0F1F19]/65 backdrop-blur-sm sm:p-6 overflow-hidden"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0F1F19]/65 backdrop-blur-sm sm:p-6 overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Your Journey, Step by Step"

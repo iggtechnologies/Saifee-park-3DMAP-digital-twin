@@ -593,7 +593,7 @@ export function App() {
           await installPrompt.userChoice;
           setInstallPrompt(null);
         }} className="fixed z-40 bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-sky-300/40 bg-slate-900/95 px-4 py-2 text-xs font-semibold text-white shadow-xl safe-area-install">
-          Install Saifee Park 3D
+          Install Saifee Park Marol
         </button>
       )}
       {cameraNavigationDestination && (
@@ -645,6 +645,8 @@ export function App() {
             onStartArNavigation={() => setCameraSetupOpen(true)}
             onOpenContacts={() => setContactsOpen(true)}
             contactsOpen={contactsOpen}
+            onOpenVajebaatProcess={() => setJourneyOpen(true)}
+            vajebaatProcessOpen={journeyOpen}
             onResetAerial={handleResetAerial}
             onZoomIn={() => setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })}
             onZoomOut={() => setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })}
@@ -769,7 +771,7 @@ export function App() {
           type="button"
           onClick={() => setJourneyOpen(true)}
           data-testid="reopen-journey"
-          className="fixed bottom-20 right-3 sm:bottom-6 sm:right-20 z-[55] inline-flex items-center gap-2 rounded-full border border-[#C5A467]/70 bg-[#FAF6EE]/95 px-4 py-2 text-xs font-semibold text-[#163329] shadow-[0_8px_24px_rgba(22,51,41,0.22)] backdrop-blur-md hover:border-[#9A7B3E] hover:bg-[#F4EDE0] transition-colors"
+          className="fixed bottom-20 right-3 sm:bottom-6 sm:right-20 z-[110] inline-flex items-center gap-2 rounded-full border border-[#C5A467]/70 bg-[#FAF6EE]/95 px-4 py-2 text-xs font-semibold text-[#163329] shadow-[0_8px_24px_rgba(22,51,41,0.22)] backdrop-blur-md hover:border-[#9A7B3E] hover:bg-[#F4EDE0] transition-colors"
         >
           <BookOpen className="h-3.5 w-3.5 text-[#9A7B3E]" />
           <span>Your Journey</span>

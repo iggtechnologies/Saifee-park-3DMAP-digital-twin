@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'Saifee Park 3D Digital Twin',
-        short_name: 'Saifee Park 3D',
+        name: 'Saifee Park Marol',
+        short_name: 'Saifee Park Marol',
         description: 'Explore the complete Saifee Park 3D neighbourhood digital twin.',
         theme_color: '#0f172a',
         background_color: '#020617',
