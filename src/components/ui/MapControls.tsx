@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Box,
   Camera,
   Compass,
   Expand,
@@ -30,8 +29,6 @@ interface MapControlsProps {
   onZoomOut: () => void;
   onToggleLayer: (key: keyof LayerVisibility) => void;
   onToggleFullscreen: () => void;
-  onToggleInteriors?: () => void;
-  interiorsOpen?: boolean;
   qualityPref: QualityPreference;
   activeQualityTier: QualityTier;
   hardwareSpecs: HardwareSpecs;
@@ -63,8 +60,6 @@ export function MapControls({
   onZoomOut,
   onToggleLayer,
   onToggleFullscreen,
-  onToggleInteriors,
-  interiorsOpen,
   qualityPref,
   activeQualityTier,
   hardwareSpecs,
@@ -124,22 +119,6 @@ export function MapControls({
             <span>Contacts</span>
           </button>
         </div>
-
-        {onToggleInteriors && (
-          <button
-            onClick={onToggleInteriors}
-            title="Interiors (upload and view)"
-            aria-label="Interiors"
-            data-testid="interiors-button"
-            className={`p-2 md:p-2.5 rounded-xl border backdrop-blur-md shadow-xl transition-colors ${
-              interiorsOpen
-                ? 'bg-amber-500 border-amber-300 text-slate-950'
-                : 'bg-slate-900/90 border-slate-700/70 text-slate-200 hover:bg-slate-800'
-            }`}
-          >
-            <Box className="w-4 h-4" />
-          </button>
-        )}
 
         <button
           onClick={() => setShowLayers((v) => !v)}

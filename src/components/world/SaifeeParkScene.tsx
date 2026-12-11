@@ -77,6 +77,7 @@ interface SaifeeParkSceneProps {
   cameraMode: CameraMode;
   layers: LayerVisibility;
   hideLabels?: boolean;
+  pauseStreetWalk?: boolean;
   selectedId: string | null;
   activeRoute: RouteResult | null;
   quality: QualitySettings;
@@ -105,6 +106,7 @@ export function SaifeeParkScene({
   cameraMode,
   layers,
   hideLabels = false,
+  pauseStreetWalk = false,
   selectedId,
   activeRoute,
   quality,
@@ -214,6 +216,7 @@ export function SaifeeParkScene({
 
         <FirstPersonController
           enabled={cameraMode === 'first-person'}
+          paused={pauseStreetWalk}
           landmarks={osmWorld?.landmarks}
           spawnPosition={spawnPosition}
           spawnHeadingDeg={spawnHeadingDeg}

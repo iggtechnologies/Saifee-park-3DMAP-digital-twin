@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { interiorApi } from './api';
 import type { Health, Interior } from './types';
+import { BUILTIN_INTERIORS } from './builtinInteriors';
 
 export interface InteriorLibrary {
   /** null until the first response; false when the server is unreachable (e.g. plain `vite` dev without the API). */
@@ -63,7 +64,8 @@ export function useInteriors(): InteriorLibrary {
 
   const byBuilding = useMemo(() => {
     const m = new Map<string, Interior[]>();
-    for (const i of interiors) {
+    // Built-in interiors ship as static files, so they are available even when the interior API is offline.
+    for (const i of [...BUILTIN_INTERIORS, ...interiors]) {
       const arr = m.get(i.buildingId);
       if (arr) arr.push(i);
       else m.set(i.buildingId, [i]);

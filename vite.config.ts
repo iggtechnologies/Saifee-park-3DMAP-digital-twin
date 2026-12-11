@@ -36,7 +36,19 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 15 * 1024 * 1024, // 15MB limit for 3D models
         globPatterns: ['**/*.{js,css,html,ico,png,svg,glb,geojson}'],
+        // The 7 MB Madresa interior scan is lazy-loaded when Interior View opens. Keep it out of the install-time
+        // precache (it would be downloaded for every visitor); it is cached at runtime after the first open instead.
+        globIgnores: ['models/madresa_scan.glb'],
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname === '/models/madresa_scan.glb',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'saifee-interior-scan',
+              expiration: { maxEntries: 1 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             urlPattern: /^https:\/\/server\.arcgisonline\.com\/ArcGIS\/rest\/services\/World_Imagery\/MapServer\/tile\//i,
             handler: 'CacheFirst',

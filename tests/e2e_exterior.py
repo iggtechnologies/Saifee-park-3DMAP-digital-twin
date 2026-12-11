@@ -89,7 +89,7 @@ def responsive(drv):
         inner = drv.execute_script("return window.innerWidth")  # headless Chrome enforces a minimum window width
         result(S, f"{tag} {w}x{h}: no horizontal page overflow", not overflow)
         result(S, f"{tag} {w}x{h}: map canvas fills the width", abs(canvas_w - inner) <= 4, f"canvas {canvas_w}px, viewport {inner}px (requested {w})")
-        result(S, f"{tag} {w}x{h}: Interiors button reachable", exists(drv, "interiors-button") and drv.find_element(By.CSS_SELECTOR, '[data-testid="interiors-button"]').is_displayed())
+        result(S, f"{tag} {w}x{h}: no manual Interiors button", not exists(drv, "interiors-button"))
         shot(drv, f"ext_04_{tag}")
     drv.set_window_size(1100, 700)
 

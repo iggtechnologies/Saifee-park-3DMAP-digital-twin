@@ -11,6 +11,10 @@ export interface InteriorRoom {
 
 export interface InteriorModel {
   file: string;
+  /** Static URL of a model that ships with the website (not served by the interior API). */
+  url?: string;
+  /** True when the model is already in final form (no API conversion step). */
+  native?: boolean;
   bytes: number;
   source: string;
   originalName: string;
@@ -50,6 +54,8 @@ export interface Interior {
   status: string;
   /** True for synthetic test content; always shown with a SAMPLE badge. */
   sample?: boolean;
+  /** True for interiors that ship with the website (src/interior/builtinInteriors.ts). Cannot be deleted in the UI. */
+  builtin?: boolean;
 }
 
 export interface Validation {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Footprints, Globe, MousePointerClick, Sparkles } from 'lucide-react';
+import { BookOpen, Footprints, Globe, MousePointerClick, Sparkles } from 'lucide-react';
 import { CameraNavigation } from './components/ui/CameraNavigation';
 import {
   CameraNavigationSetup,
@@ -43,11 +43,14 @@ import {
 import { MapControls } from './components/ui/MapControls';
 import { ContactsModal } from './components/ui/ContactsModal';
 import { Minimap } from './components/ui/Minimap';
-import { useInteriors } from './interior/useInteriors';
-import { InteriorLibrary } from './interior/InteriorLibrary';
-import { UploadDialog } from './interior/UploadDialog';
-import { InteriorViewer } from './interior/InteriorViewer';
-import type { Interior } from './interior/types';
+import { MasjidInteriorExperience } from './interior/MasjidInteriorExperience';
+import { VisitorJourneyStory } from './components/journey/VisitorJourneyStory';
+import { crossedIntoSaifeeMasjid, findSaifeeMasjidBuilding } from './utils/masjidEntry';
+import {
+  evaluateMasjidProximity,
+  INITIAL_PROXIMITY_STATE,
+  type ProximityTrackerState,
+} from './utils/masjidProximity';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -129,15 +132,22 @@ export function App() {
     DEFAULT_STREET_SPAWN[0],
     DEFAULT_STREET_SPAWN[2],
   ]);
+  const playerPosRef = useRef<[number, number]>([
+    DEFAULT_STREET_SPAWN[0],
+    DEFAULT_STREET_SPAWN[2],
+  ]);
   const [headingDeg, setHeadingDeg] = useState<number>(0);
   const [nearbyLandmark, setNearbyLandmark] = useState<Landmark | null>(null);
 
-  // Interiors: library panel, upload dialog and the full-screen interior viewer
-  const interiorLib = useInteriors();
-  const [libraryOpen, setLibraryOpen] = useState(false);
-  const [uploadOpen, setUploadOpen] = useState(false);
   const [contactsOpen, setContactsOpen] = useState(false);
-  const [viewing, setViewing] = useState<{ buildingId: string; initialId?: string } | null>(null);
+  const [journeyOpen, setJourneyOpen] = useState(false);
+  const [journeyNearby, setJourneyNearby] = useState(false);
+  const [journeyStageIndex, setJourneyStageIndex] = useState(0);
+  const proximityStateRef = useRef<ProximityTrackerState>(INITIAL_PROXIMITY_STATE);
+  const [insideMasjid, setInsideMasjid] = useState(false);
+  const insideMasjidRef = useRef(false);
+  const outsideMasjidPositionRef = useRef<[number, number, number]>(DEFAULT_STREET_SPAWN);
+  const outsideMasjidHeadingRef = useRef<number>(0);
 
   const [minimapVisible, setMinimapVisible] = useState(true);
   const [minimapExpanded, setMinimapExpanded] = useState(false);
@@ -176,6 +186,16 @@ export function App() {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('testMasjidEntry')) return;
+    const enter = () => {
+      insideMasjidRef.current = true;
+      setInsideMasjid(true);
+    };
+    window.addEventListener('saifee:test-enter-masjid', enter);
+    return () => window.removeEventListener('saifee:test-enter-masjid', enter);
   }, []);
 
   // Load real-world OpenStreetMap GeoJSON on startup
@@ -220,6 +240,10 @@ export function App() {
     const found = activeLandmarks.find((l) => /saifee masjid/i.test(l.name));
     return found?.id ?? 'LANDMARK_Saifee_Masjid_PROXY';
   }, [activeLandmarks]);
+  const saifeeMasjidBuilding = useMemo(
+    () => findSaifeeMasjidBuilding(osmWorld?.buildings ?? []),
+    [osmWorld],
+  );
 
   // Resolve selected place info from OSM landmarks/buildings or fallback
   const selectedPlace = useMemo<SelectedPlaceInfo | null>(() => {
@@ -408,31 +432,6 @@ export function App() {
     [activeLandmarks, osmWorld],
   );
 
-  const selectedBuilding = useMemo(() => {
-    if (!selectedId) return null;
-    const b = osmWorld?.buildings.find((x) => x.id === selectedId);
-    return b ? { id: b.id, name: b.name } : null;
-  }, [selectedId, osmWorld]);
-
-  const openInterior = useCallback((buildingId: string, initialId?: string) => {
-    if (document.pointerLockElement) document.exitPointerLock();
-    setViewing({ buildingId, initialId });
-  }, []);
-
-  const viewingInteriors = viewing ? interiorLib.byBuilding.get(viewing.buildingId) ?? [] : [];
-  const viewingName = viewing
-    ? viewingInteriors[0]?.buildingName ?? osmWorld?.buildings.find((b) => b.id === viewing.buildingId)?.name ?? 'Building'
-    : '';
-
-  const handleImported = useCallback(
-    async (rec: Interior) => {
-      await interiorLib.refresh();
-      setUploadOpen(false);
-      setViewing({ buildingId: rec.buildingId, initialId: rec.id });
-    },
-    [interiorLib],
-  );
-
   const handleSetCameraMode = useCallback((mode: CameraMode) => {
     if (mode === 'aerial' && document.pointerLockElement) {
       document.exitPointerLock();
@@ -477,9 +476,60 @@ export function App() {
     }
   }, []);
 
+  const evaluateProximity = useCallback(
+    (x: number, z: number) => {
+      if (insideMasjidRef.current) return;
+      const result = evaluateMasjidProximity(proximityStateRef.current, x, z, saifeeMasjidBuilding);
+      const prevNearby = proximityStateRef.current.isNearby;
+      proximityStateRef.current = result.state;
+      if (result.state.isNearby !== prevNearby) {
+        setJourneyNearby(result.state.isNearby);
+      }
+      if (result.shouldAutoOpen) {
+        if (document.pointerLockElement) document.exitPointerLock();
+        setJourneyOpen(true);
+      }
+    },
+    [saifeeMasjidBuilding],
+  );
+
+  const handleDismissJourney = useCallback(() => {
+    proximityStateRef.current = {
+      ...proximityStateRef.current,
+      dismissedForVisit: true,
+    };
+    setJourneyOpen(false);
+  }, []);
+
   const handlePlayerMove = useCallback((x: number, z: number, heading: number) => {
+    const previousPosition = playerPosRef.current;
+    playerPosRef.current = [x, z];
     setPlayerPos([x, z]);
     setHeadingDeg(heading);
+    if (insideMasjidRef.current) return;
+    if (crossedIntoSaifeeMasjid(previousPosition, [x, z], saifeeMasjidBuilding)) {
+      outsideMasjidPositionRef.current = [previousPosition[0], 0, previousPosition[1]];
+      outsideMasjidHeadingRef.current = heading;
+      insideMasjidRef.current = true;
+      setInsideMasjid(true);
+      setJourneyOpen(false);
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else {
+      outsideMasjidPositionRef.current = [x, 0, z];
+      outsideMasjidHeadingRef.current = heading;
+      evaluateProximity(x, z);
+    }
+  }, [saifeeMasjidBuilding, evaluateProximity]);
+
+  const handleExitMasjid = useCallback(() => {
+    if (document.pointerLockElement) document.exitPointerLock();
+    const [x, y, z] = outsideMasjidPositionRef.current;
+    setSpawnPosition([x, y, z]);
+    setSpawnHeadingDeg(outsideMasjidHeadingRef.current);
+    setSpawnSignal((signal) => signal + 1);
+    insideMasjidRef.current = false;
+    setInsideMasjid(false);
+    setCameraMode('first-person');
   }, []);
 
   const handleInteractLandmark = useCallback((lm: Landmark) => {
@@ -525,58 +575,61 @@ export function App() {
 
   const overlayOpen =
     contactsOpen ||
-    libraryOpen ||
-    uploadOpen ||
-    Boolean(viewing) ||
     cameraSetupOpen ||
-    Boolean(cameraNavigationDestination);
+    Boolean(cameraNavigationDestination) ||
+    journeyOpen;
 
   return (
     <div ref={containerRef} className="relative w-screen h-dvh overflow-hidden bg-slate-950">
-      <SaifeeParkScene
-        osmWorld={osmWorld}
-        osmFailed={osmFailed}
-        saifeeMasjidId={saifeeMasjidId}
-        cameraMode={cameraMode}
-        layers={layers}
-        hideLabels={overlayOpen}
-        selectedId={selectedId}
-        activeRoute={activeRoute}
-        quality={quality}
-        aerialCommand={aerialCommand}
-        zoomDeltaSignal={zoomDeltaSignal}
-        spawnPosition={spawnPosition}
-        spawnHeadingDeg={spawnHeadingDeg}
-        spawnSignal={spawnSignal}
-        isPointerLocked={isPointerLocked}
-        touchMove={touchWalkMove}
-        touchLookRef={touchWalkLookRef}
-        onPointerLockChange={setIsPointerLocked}
-        onHeadingChange={setHeadingDeg}
-        onPlayerMove={handlePlayerMove}
-        onSelectPlace={handleSelectPlace}
-        onFocusPlace={focusPlace}
-        onNearbyLandmarkChange={setNearbyLandmark}
-        onInteractLandmark={handleInteractLandmark}
-        onClearSelection={() => setSelectedId(null)}
-      />
+      {!insideMasjid && (
+        <SaifeeParkScene
+          osmWorld={osmWorld}
+          osmFailed={osmFailed}
+          saifeeMasjidId={saifeeMasjidId}
+          cameraMode={cameraMode}
+          layers={layers}
+          hideLabels={overlayOpen}
+          pauseStreetWalk={journeyOpen}
+          selectedId={selectedId}
+          activeRoute={activeRoute}
+          quality={quality}
+          aerialCommand={aerialCommand}
+          zoomDeltaSignal={zoomDeltaSignal}
+          spawnPosition={spawnPosition}
+          spawnHeadingDeg={spawnHeadingDeg}
+          spawnSignal={spawnSignal}
+          isPointerLocked={isPointerLocked}
+          touchMove={touchWalkMove}
+          touchLookRef={touchWalkLookRef}
+          onPointerLockChange={setIsPointerLocked}
+          onHeadingChange={setHeadingDeg}
+          onPlayerMove={handlePlayerMove}
+          onSelectPlace={handleSelectPlace}
+          onFocusPlace={focusPlace}
+          onNearbyLandmarkChange={setNearbyLandmark}
+          onInteractLandmark={handleInteractLandmark}
+          onClearSelection={() => setSelectedId(null)}
+        />
+      )}
 
-      <SearchAndDirections
-        landmarks={activeLandmarks}
-        osmBuildings={osmWorld?.buildings}
-        selectedId={selectedId}
-        routeOriginId={routeOriginId}
-        routeDestId={routeDestId}
-        activeRoute={activeRoute}
-        showDirections={showDirections}
-        onToggleDirections={() => setShowDirections((v) => !v)}
-        onSelectPlace={focusPlace}
-        onSetRouteOrigin={setRouteOriginId}
-        onSetRouteDest={setRouteDestId}
-        onResetRoute={() => setRouteDestId('')}
-      />
+      {!insideMasjid && (
+        <SearchAndDirections
+          landmarks={activeLandmarks}
+          osmBuildings={osmWorld?.buildings}
+          selectedId={selectedId}
+          routeOriginId={routeOriginId}
+          routeDestId={routeDestId}
+          activeRoute={activeRoute}
+          showDirections={showDirections}
+          onToggleDirections={() => setShowDirections((v) => !v)}
+          onSelectPlace={focusPlace}
+          onSetRouteOrigin={setRouteOriginId}
+          onSetRouteDest={setRouteDestId}
+          onResetRoute={() => setRouteDestId('')}
+        />
+      )}
 
-      {installPrompt && (
+      {!insideMasjid && installPrompt && (
         <button type="button" onClick={async () => {
           await installPrompt.prompt();
           await installPrompt.userChoice;
@@ -592,6 +645,7 @@ export function App() {
             startPosition={cameraNavigationStart}
             initialStream={cameraNavigationStream}
             initialRoute={cameraNavigationRoute}
+            onPositionChange={evaluateProximity}
             onClose={() => {
               setCameraNavigationDestination(null);
               setCameraNavigationStart(null);
@@ -624,90 +678,56 @@ export function App() {
         />
       )}
 
-      <MapControls
-        cameraMode={cameraMode}
-        headingDeg={headingDeg}
-        layers={layers}
-        onSetCameraMode={handleSetCameraMode}
-        onStartArNavigation={() => setCameraSetupOpen(true)}
-        onOpenContacts={() => setContactsOpen(true)}
-        contactsOpen={contactsOpen}
-        onResetAerial={handleResetAerial}
-        onZoomIn={() => setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })}
-        onZoomOut={() => setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })}
-        onToggleLayer={handleToggleLayer}
-        onToggleFullscreen={handleToggleFullscreen}
-        onToggleInteriors={() => setLibraryOpen((v) => !v)}
-        interiorsOpen={libraryOpen}
-        qualityPref={qualityPref}
-        activeQualityTier={activeQualityTier}
-        hardwareSpecs={hardwareSpecs}
-        onChangeQualityPref={setQualityPref}
-      />
+      {!insideMasjid && (
+        <>
+          <MapControls
+            cameraMode={cameraMode}
+            headingDeg={headingDeg}
+            layers={layers}
+            onSetCameraMode={handleSetCameraMode}
+            onStartArNavigation={() => setCameraSetupOpen(true)}
+            onOpenContacts={() => setContactsOpen(true)}
+            contactsOpen={contactsOpen}
+            onResetAerial={handleResetAerial}
+            onZoomIn={() => setZoomDeltaSignal({ id: Date.now(), factor: 0.72 })}
+            onZoomOut={() => setZoomDeltaSignal({ id: Date.now(), factor: 1.35 })}
+            onToggleLayer={handleToggleLayer}
+            onToggleFullscreen={handleToggleFullscreen}
+            qualityPref={qualityPref}
+            activeQualityTier={activeQualityTier}
+            hardwareSpecs={hardwareSpecs}
+            onChangeQualityPref={setQualityPref}
+          />
 
-      <ContactsModal
-        open={contactsOpen}
-        onClose={() => setContactsOpen(false)}
-      />
+          <ContactsModal
+            open={contactsOpen}
+            onClose={() => setContactsOpen(false)}
+          />
 
-      {libraryOpen && (
-        <InteriorLibrary
-          lib={interiorLib}
-          selected={selectedBuilding}
-          onClose={() => setLibraryOpen(false)}
-          onAdd={() => setUploadOpen(true)}
-          onOpen={(i) => openInterior(i.buildingId, i.id)}
-        />
+          <LandmarkInfoCard
+            place={selectedPlace}
+            onClose={() => setSelectedId(null)}
+            onWalkHere={handleWalkHere}
+            onNavigateHere={handleNavigateHere}
+            onMasjidPreset={handleMasjidPreset}
+          />
+
+          <Minimap
+            osmWorld={osmWorld}
+            visible={minimapVisible}
+            expanded={minimapExpanded}
+            playerPos={playerPos}
+            headingDeg={headingDeg}
+            activeRoute={activeRoute}
+            selectedId={selectedId}
+            onToggleVisible={() => setMinimapVisible((v) => !v)}
+            onToggleExpanded={() => setMinimapExpanded((v) => !v)}
+            onSelectLandmark={focusPlace}
+          />
+        </>
       )}
 
-      {uploadOpen && osmWorld && (
-        <UploadDialog
-          buildings={osmWorld.buildings}
-          byBuilding={interiorLib.byBuilding}
-          initialBuilding={selectedBuilding}
-          usdzAvailable={Boolean(interiorLib.health?.usdz.available)}
-          onClose={() => setUploadOpen(false)}
-          onImported={handleImported}
-        />
-      )}
-
-      {viewing && viewingInteriors.length > 0 && (
-        <InteriorViewer
-          buildingName={viewingName}
-          interiors={viewingInteriors}
-          initialId={viewing.initialId}
-          onClose={() => setViewing(null)}
-        />
-      )}
-
-      <LandmarkInfoCard
-        place={selectedPlace}
-        onClose={() => setSelectedId(null)}
-        onWalkHere={handleWalkHere}
-        onNavigateHere={handleNavigateHere}
-        onMasjidPreset={handleMasjidPreset}
-        interiorFloors={
-          interiorLib.serverOnline && selectedId && osmWorld?.buildings.some((b) => b.id === selectedId)
-            ? interiorLib.byBuilding.get(selectedId)?.length ?? 0
-            : undefined
-        }
-        onOpenInterior={(id) => openInterior(id)}
-      />
-
-      <Minimap
-        osmWorld={osmWorld}
-        visible={minimapVisible}
-        expanded={minimapExpanded}
-        playerPos={playerPos}
-        headingDeg={headingDeg}
-        activeRoute={activeRoute}
-        selectedId={selectedId}
-        onToggleVisible={() => setMinimapVisible((v) => !v)}
-        onToggleExpanded={() => setMinimapExpanded((v) => !v)}
-        onSelectLandmark={focusPlace}
-      />
-
-      {isTouchDevice && cameraMode === 'first-person' && (
+      {isTouchDevice && cameraMode === 'first-person' && !insideMasjid && !journeyOpen && (
         <MobileStreetWalkControls
           onMoveChange={setTouchWalkMove}
           onLookDelta={(dx, dy) => {
@@ -717,7 +737,7 @@ export function App() {
         />
       )}
 
-      {cameraMode === 'first-person' && isPointerLocked && (
+      {cameraMode === 'first-person' && isPointerLocked && !insideMasjid && (
         <>
           <div className="fixed inset-0 pointer-events-none flex items-center justify-center z-20">
             <div className="w-2 h-2 rounded-full bg-white/80 ring-2 ring-slate-900/60" />
@@ -735,7 +755,7 @@ export function App() {
         </>
       )}
 
-      {cameraMode === 'first-person' && !isPointerLocked && !isTouchDevice && (
+      {cameraMode === 'first-person' && !isPointerLocked && !isTouchDevice && !insideMasjid && !journeyOpen && (
         <div className="fixed inset-0 z-20 bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4 pointer-events-auto">
           <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-slate-900/95 border border-slate-700/80 rounded-2xl p-5 sm:p-6 shadow-2xl text-center space-y-4">
             <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
@@ -788,6 +808,24 @@ export function App() {
           </div>
         </div>
       )}
+      {journeyNearby && !journeyOpen && !insideMasjid && (cameraMode === 'first-person' || Boolean(cameraNavigationDestination)) && (
+        <button
+          type="button"
+          onClick={() => setJourneyOpen(true)}
+          data-testid="reopen-journey"
+          className="fixed bottom-20 right-3 sm:bottom-6 sm:right-20 z-[55] inline-flex items-center gap-2 rounded-full border border-[#C5A467]/70 bg-[#FAF6EE]/95 px-4 py-2 text-xs font-semibold text-[#163329] shadow-[0_8px_24px_rgba(22,51,41,0.22)] backdrop-blur-md hover:border-[#9A7B3E] hover:bg-[#F4EDE0] transition-colors"
+        >
+          <BookOpen className="h-3.5 w-3.5 text-[#9A7B3E]" />
+          <span>Your Journey</span>
+        </button>
+      )}
+      <VisitorJourneyStory
+        open={journeyOpen && !insideMasjid}
+        onDismiss={handleDismissJourney}
+        activeStageIndex={journeyStageIndex}
+        onChangeStageIndex={setJourneyStageIndex}
+      />
+      {insideMasjid && <MasjidInteriorExperience onExit={handleExitMasjid} />}
     </div>
   );
 }

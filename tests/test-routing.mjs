@@ -14,6 +14,7 @@ try {
   const { loadOsmWorld } = await server.ssrLoadModule('/src/utils/osmLoader.ts');
   const navigation = await server.ssrLoadModule('/src/utils/navigation.ts');
   const { requestWalkingRoute } = await server.ssrLoadModule('/src/utils/routeProvider.ts');
+  const { crossedIntoSaifeeMasjid } = await server.ssrLoadModule('/src/utils/masjidEntry.ts');
   const fixtureRoute = { nodeIds: [], points: [[0, 0], [10, 0], [10, 10]], totalDistanceMeters: 20, steps: [] };
   const w = await loadOsmWorld();
   const by = (re) => w.landmarks.filter((l) => re.test(l.name));
@@ -37,6 +38,11 @@ try {
 
   const mosque = by(/saifee masjid/i);
   check('Saifee Masjid is routable', mosque.length > 0 && mosque.every((l) => l.routing === 'routable'), mosque.map((l) => l.routing).join(','));
+  const masjidBuilding = w.buildings.find((building) => building.isSaifeeMasjid);
+  const [insideX, insideZ] = masjidBuilding.center;
+  const outsideX = masjidBuilding.minX - 10;
+  check('Masjid entry requires a real polygon crossing', crossedIntoSaifeeMasjid([outsideX, insideZ], [insideX, insideZ], masjidBuilding));
+  check('standing near the Masjid does not trigger entry', !crossedIntoSaifeeMasjid([outsideX, insideZ], [outsideX + 1, insideZ], masjidBuilding));
 
   const onFirstLeg = navigation.matchRouteProgress([4, 1], fixtureRoute);
   check('route matching projects GPS onto a segment', onFirstLeg?.segmentIndex === 0 && Math.abs(onFirstLeg.completedMeters - 4) < 0.01, JSON.stringify(onFirstLeg));

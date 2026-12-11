@@ -66,7 +66,7 @@ export function InteriorViewer({ buildingName, interiors, initialId, onClose }: 
           <Suspense fallback={<Centered><Loader2 className="w-5 h-5 animate-spin" /> Loading viewer…</Centered>}>
             <InteriorScene
               key={active.id}
-              modelUrl={interiorApi.fileUrl(active.id, active.model.file)}
+              modelUrl={active.model.url ?? interiorApi.fileUrl(active.id, active.model.file)}
               rooms={active.rooms}
               showLabels={labels}
               focus={focus}

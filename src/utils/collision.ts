@@ -44,9 +44,9 @@ export function setOsmColliders(
     minZ: bounds.minZ - 20,
     maxZ: bounds.maxZ + 20,
   };
-  activeColliders = buildings
-    .filter((b) => b.isSaifeeMasjid)
-    .map((b) => ({ id: b.id, cx: 0, cz: 0, halfW: 17.5, halfD: 13.5, rotationY: 0.08 }));
+  // The Masjid is intentionally traversable in the exterior scene. Its exact OSM
+  // polygon controls the seamless entry transition instead.
+  activeColliders = [];
   polyColliders = buildings
     .filter((b) => !b.isSaifeeMasjid && b.polygon.length >= 3)
     .map((b) => ({ id: b.id, pts: b.polygon, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ }));

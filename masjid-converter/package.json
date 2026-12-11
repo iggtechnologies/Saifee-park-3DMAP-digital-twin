@@ -1,0 +1,17 @@
+{
+  "name": "madresa-scan-glb-export",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rebuilds the LiDAR scan meshes from geo.js and exports one textured GLB",
+  "scripts": {
+    "export": "node export-glb.mjs",
+    "validate": "node export-glb.mjs --validate-only"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "three": "^0.160.0"
+  }
+}
