@@ -42,6 +42,7 @@ import {
 } from './components/ui/LandmarkInfoCard';
 import { MapControls } from './components/ui/MapControls';
 import { ContactsModal } from './components/ui/ContactsModal';
+import { ApkDownloadModal } from './components/ui/ApkDownloadModal';
 import { Minimap } from './components/ui/Minimap';
 import { VisitorJourneyStory } from './components/journey/VisitorJourneyStory';
 import {
@@ -138,6 +139,7 @@ export function App() {
   const [nearbyLandmark, setNearbyLandmark] = useState<Landmark | null>(null);
 
   const [contactsOpen, setContactsOpen] = useState(false);
+  const [apkDownloadOpen, setApkDownloadOpen] = useState(false);
   const [journeyOpen, setJourneyOpen] = useState(false);
   const [journeyNearby, setJourneyNearby] = useState(false);
   const [journeyStageIndex, setJourneyStageIndex] = useState(0);
@@ -537,6 +539,7 @@ export function App() {
 
   const overlayOpen =
     contactsOpen ||
+    apkDownloadOpen ||
     cameraSetupOpen ||
     Boolean(cameraNavigationDestination) ||
     journeyOpen;
@@ -645,6 +648,8 @@ export function App() {
             onStartArNavigation={() => setCameraSetupOpen(true)}
             onOpenContacts={() => setContactsOpen(true)}
             contactsOpen={contactsOpen}
+            onOpenApkDownload={() => setApkDownloadOpen(true)}
+            apkDownloadOpen={apkDownloadOpen}
             onOpenVajebaatProcess={() => setJourneyOpen(true)}
             vajebaatProcessOpen={journeyOpen}
             onResetAerial={handleResetAerial}
@@ -661,6 +666,11 @@ export function App() {
           <ContactsModal
             open={contactsOpen}
             onClose={() => setContactsOpen(false)}
+          />
+
+          <ApkDownloadModal
+            open={apkDownloadOpen}
+            onClose={() => setApkDownloadOpen(false)}
           />
 
           <LandmarkInfoCard
