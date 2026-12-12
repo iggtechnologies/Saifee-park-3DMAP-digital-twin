@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  BookOpen,
   Box,
   Camera,
   Compass,
@@ -28,6 +29,8 @@ interface MapControlsProps {
   contactsOpen?: boolean;
   onOpenApkDownload: () => void;
   apkDownloadOpen?: boolean;
+  onOpenVajebaatProcess?: () => void;
+  vajebaatProcessOpen?: boolean;
   onResetAerial: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -63,6 +66,8 @@ export function MapControls({
   contactsOpen,
   onOpenApkDownload,
   apkDownloadOpen,
+  onOpenVajebaatProcess,
+  vajebaatProcessOpen,
   onResetAerial,
   onZoomIn,
   onZoomOut,
@@ -128,6 +133,22 @@ export function MapControls({
             <Phone className="w-3.5 h-3.5" />
             <span>Contacts</span>
           </button>
+          {onOpenVajebaatProcess && (
+            <button
+              onClick={onOpenVajebaatProcess}
+              title="Vajebaat 1448 Process guide"
+              aria-label="Vajebaat 1448 Process"
+              data-testid="vajebaat-process-tab"
+              className={`px-2.5 md:px-3 py-1.5 rounded-lg text-[11px] md:text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                vajebaatProcessOpen
+                  ? 'bg-[#163329] text-[#FAF6EE] border border-[#C5A467]/60 shadow'
+                  : 'text-slate-200 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#C5A467]" />
+              <span>Vajebaat 1448 Process</span>
+            </button>
+          )}
         </div>
 
         {onToggleInteriors && (

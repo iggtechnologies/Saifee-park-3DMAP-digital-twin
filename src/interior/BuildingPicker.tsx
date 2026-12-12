@@ -9,6 +9,7 @@ export interface PickedBuilding {
 }
 
 interface Props {
+
   buildings: OsmBuilding[];
   byBuilding: Map<string, Interior[]>;
   value: PickedBuilding | null;
